@@ -19,9 +19,9 @@ Swarmsim is GPLv3-licensed. I'll ask you to confirm your changes are also GPLv3-
 
 - [Edit source code locally, in a development container (Docker)](https://code.visualstudio.com/docs/devcontainers/tutorial)
 
-Once you've opened one of those, start the server: `yarn && yarn start`
+Once you've opened one of those, start the server: `yarn classic:start`
 
-Run automated tests: `yarn test`
+Run automated tests: `yarn classic:test`
 
 Push changes to your github fork and send me a [pull request](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/proposing-changes-to-your-work-with-pull-requests/creating-a-pull-request-from-a-fork). Swarmsim is one man's hobby project, so I may need a few days to respond. Please nag me if it's been a week or more; thanks!
 

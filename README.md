@@ -1,30 +1,54 @@
-# [Swarm Simulator](https://www.swarmsim.com)
+# Swarm · Vesper Prime
 
-- [production](https://www.swarmsim.com) ([alternate](https://netlify-www.swarmsim.com)): [![Netlify Status](https://api.netlify.com/api/v1/badges/70438cbc-039c-4d05-9f5b-f1a7fc26d0fc/deploy-status)](https://app.netlify.com/sites/swarmsim-www/deploys)
-- [preprod](https://preprod.swarmsim.com) ([alternate](https://netlify-preprod.swarmsim.com)): [![Netlify Status](https://api.netlify.com/api/v1/badges/98a6d6c6-0c3d-4113-b2fc-5ff063dfe631/deploy-status)](https://app.netlify.com/sites/swarmsim-preprod/deploys)
-- [![continuous integration](https://github.com/swarmsim/swarm/actions/workflows/ci.yml/badge.svg)](https://github.com/swarmsim/swarm/actions/workflows/ci.yml)
-- [Edit the source code](CONTRIBUTING.md)
+Build an alien colony and compare it with every other colony on your server. This GPLv3 fork of [Swarm Simulator](https://github.com/swarmsim/swarm) adds a server-run ranked edition. It uses the original unit spreadsheet, React, Three.js and SQLite.
 
-<!-- [![Dependency Status](https://david-dm.org/swarmsim/swarm.svg)](https://david-dm.org/swarmsim/swarm) -->
-<!-- [![devDependency Status](https://david-dm.org/swarmsim/swarm/dev-status.svg)](https://david-dm.org/swarmsim/swarm#info=devDependencies) -->
-<!-- [![Bower dependency Status](https://gemnasium.com/swarmsim/swarm.svg)](https://gemnasium.com/swarmsim/swarm) -->
+![Vesper Prime](colony/public/vesper.webp)
 
-Starting with only a few larvae and a small pile of meat, build a merciless swarm of trillions of giant alien bugs.
+## Play locally
 
-Built with love by Evan Rosson using
-[Coffeescript](http://coffeescript.org),
-[AngularJS](https://angularjs.org),
-[Yeoman](http://yeoman.io)'s [generator-angular](https://github.com/yeoman/generator-angular),
-Evan's own [swarm-numberformat](https://github.com/erosson/swarm-numberformat),
-and [other libraries](https://github.com/swarmsim/swarm/blob/master/bower.json)
-packaged by [Bower](http://bower.io/).
-Inspired by [the best Starcraft race](https://en.wikipedia.org/wiki/Races_of_StarCraft#The_Zerg "I haven't violated copyright I think, please don't sue me Blizz").
+With Docker Compose, run the following command at the repository root.
 
-- [Spreadsheet with game data](https://docs.google.com/spreadsheets/d/1ughCy983eK-SPIcDYPsjOitVZzY10WdI2MGGrmxzxF4/pubhtml),
-  imported by [Tabletop](https://github.com/jsoma/tabletop).
-  [Edit it, if you think you can](https://docs.google.com/spreadsheets/d/1ughCy983eK-SPIcDYPsjOitVZzY10WdI2MGGrmxzxF4/edit "spoiler: you can't").
-- [Google Analytics](https://www.google.com/analytics/web/?hl=en#report/visitors-overview/a53523462w86246489p89488811/) >
-  [realtime stats](https://www.google.com/analytics/web/?hl=en#realtime/rt-overview/a53523462w86246489p89488811/).
-  - [Public stats](http://www.seethestats.com/site/swarmsim.github.io/STSlT5DxvZf)
-- [Webmaster Tools](https://www.google.com/webmasters/tools/dashboard?hl=en&siteUrl=http://swarmsim.github.io/&authuser=0). [Links](https://www.google.com/webmasters/tools/external-links?hl=en&siteUrl=http://swarmsim.github.io/&authuser=0).
-- Kongregate save sync server: [source](https://github.com/swarmsim/swarm-server), [prod environment](https://console.aws.amazon.com/elasticbeanstalk/home?region=us-east-1#/application/overview?applicationName=swarm-server)
+```sh
+docker compose up --build -d
+```
+
+Open [the colony](http://localhost:2015). To choose another host port, set `PORT` before starting Compose. The named volume `colonies` keeps saves across container replacements.
+
+For local development with Node.js 24.12 or later and npm, run the following commands at the root.
+
+```sh
+npm ci --prefix colony
+npm test
+npm start
+```
+
+The start command builds the frontend and serves it with the API on [127.0.0.1:2015](http://127.0.0.1:2015). Rebuild with `npm run build` and refresh after client changes. Restart for server changes. The ranked dependencies and lockfile are in [colony](colony). The root also retains classic development tools.
+
+## Start a swarm
+
+1. Hatch drones. Each costs 10 biomass and one larva. Select Max to spend all available resources on the chosen unit.
+2. Grow to 100 drones and save 810 biomass and one larva for a queen. The queen consumes those drones and produces two new drones per second. Higher tiers appear as their predecessors grow.
+3. Hatch swarmlings for territory. Structures increase larva production and generate energy. Upgrades multiply output. Ascend at 1,000 energy to reset the colony and double production permanently.
+4. Open Settings to set your public name, sound and animation preferences. The game also works with reduced motion and without WebGL.
+
+## Compare players
+
+The leaderboard refreshes every five seconds while open. Server rank uses lifetime harvested biomass, including production while away. Spending and ascension keep that total intact. Select another metric to rank by swarm size, biomass per second, territory, energy or ascensions. Search keeps the original rank. Select another player for a side-by-side comparison including available stock, unit counts, buildings and upgrades.
+
+A new browser profile creates a new colony on its first visit. The server stores its save. A one-year HTTP-only cookie identifies the player. **Clearing or losing that cookie loses access to the colony.** There is no account recovery or cross-device sign-in. Use a second browser profile to test another player. All players on the same server can see names and current colony statistics. The activity log stays private.
+
+## Run a server
+
+- Use one Node process per database. For direct Node hosting, `HOST` defaults to loopback, `PORT` to 2015 and `DATA_DIR` to `colony/data` when launched from the root scripts. Compose listens on all interfaces by default.
+- Put public deployments behind HTTPS and set `SECURE_COOKIE=1`. Set `TRUST_PROXY` to your trusted proxy address or subnet when applicable. Leave it unset for direct connections. Rate limits use the client IP.
+- Back up the data directory with the service stopped, or use SQLite's online backup facility. Avoid removing the Docker volume when upgrading.
+- Game actions use a revision check. The server computes production and costs from elapsed server time and rejects stale or unaffordable actions. Clients cannot post a score. Guest players can create multiple colonies. This is designed for community servers, with the full standings held in memory during ranking.
+- Stocks and lifetime harvest cap at 1e200. Structures, upgrades and ascensions cap at 100 levels. Large values use floating-point arithmetic.
+
+## Scope and credits
+
+The ranked edition uses all 20 worker tiers and 11 territory tiers from [the original tables](tables/src/spreadsheet/original-data.json). It calls meat biomass and has its own objectives, structures, upgrades and ascension rules. It starts fresh and does not import classic saves. Classic achievements, spells, mutations, purchases and external account services remain in the original code.
+
+See the [classic project notes](CLASSIC.md), [classic development instructions](CONTRIBUTING.md) and [work log](WORKLOG.md). The original AngularJS and CoffeeScript app is preserved under `swarmsim-coffee` with `Dockerfile.classic` and the `classic:*` scripts.
+
+Original game by Evan Rosson and contributors. Distributed under [GPLv3](LICENSE). The new scene and texture atlas use original generated artwork. Fonts are Inter and Space Grotesk from Fontsource. Icons are from Tabler and Lucide.

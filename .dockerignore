@@ -8,3 +8,8 @@
 .yarn
 Dockerfile
 docker-compose.yml
+.git
+colony/data
+colony/target
+colony/coverage
+colony/.metrics
