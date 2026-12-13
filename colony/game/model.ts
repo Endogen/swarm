@@ -1,0 +1,129 @@
+import {
+  catalog,
+  initial,
+  resources,
+  workers,
+  scouts,
+  type Item,
+  type Stock,
+} from "./catalog.ts";
+export { catalog };
+export type Order = number | "max";
+export type LogEntry = { time: number; id: string; quantity: number };
+export type Colony = {
+  at: number;
+  stock: Stock;
+  ascensions: number;
+  harvest: number;
+  log: LogEntry[];
+};
+export const limit = 1e200;
+export const ascensionCost = 1000;
+export function start(at: number): Colony {
+  const empty = Object.fromEntries(
+    [...resources, ...catalog.map((x) => x.id)].map((k) => [k, 0]),
+  );
+  return {
+    at,
+    stock: { ...empty, ...initial },
+    ascensions: 0,
+    harvest: 0,
+    log: [{ time: at, id: "start", quantity: 1 }],
+  };
+}
+const boosts: Record<string, string> = {
+  meat: "metabolism",
+  larva: "incubation",
+  drone: "synapse",
+  territory: "adaptation",
+};
+function multiplier(c: Colony, key: string) {
+  return 2 ** ((c.stock[boosts[key]] ?? 0) + c.ascensions);
+}
+export function output(c: Colony, item: Item) {
+  return item.rate * multiplier(c, item.output);
+}
+export function production(c: Colony): Stock {
+  const s = c.stock;
+  const rates: Stock = {
+    larva:
+      (s.invisiblehatchery + 2 * s.hatchery + 10 * s.expansion) *
+      multiplier(c, "larva"),
+    energy: s.nexus * 0.1 * multiplier(c, "energy"),
+    territory: 0,
+  };
+  for (const unit of workers) rates[unit.output] = s[unit.id] * output(c, unit);
+  for (const unit of scouts) rates.territory += s[unit.id] * output(c, unit);
+  return rates;
+}
+// Integrate the finite chain analytically. Each higher tier contributes
+// s * rate1 * ... * rateN * dt^N / N! even when the server was asleep.
+function cascade(c: Colony, dt: number, stock: Stock) {
+  let biomass = 0;
+  for (let i = 0; i < workers.length; i++) {
+    let amount = c.stock[workers[i].id];
+    for (let j = i; j >= 0 && amount > 0; j--) {
+      const unit = workers[j];
+      amount = Math.min(limit, (amount * output(c, unit) * dt) / (i - j + 1));
+      stock[unit.output] = Math.min(limit, stock[unit.output] + amount);
+      if (j === 0) biomass += amount;
+    }
+  }
+  return biomass;
+}
+export function advance(c: Colony, now: number): Colony {
+  if (now <= c.at) return c;
+  const dt = (now - c.at) / 1000,
+    stock = { ...c.stock },
+    rates = production(c);
+  for (const key of resources.slice(1))
+    stock[key] = Math.min(limit, stock[key] + rates[key] * dt);
+  const harvest = Math.min(limit, c.harvest + cascade(c, dt, stock));
+  return { ...c, stock, at: now, harvest };
+}
+function lookup(id: string) {
+  const item = catalog.find((x) => x.id === id);
+  if (!item) throw new Error("Unknown item");
+  return item;
+}
+export function quote(c: Colony, id: string, order: Order) {
+  const item = lookup(id);
+  const flat = item.group === "Units";
+  const factor = flat ? 1 : 4 ** c.stock[id];
+  const entries = Object.entries(item.cost);
+  const available = Math.min(
+    ...entries.map(([key, n]) => Math.floor(c.stock[key] / (n * factor))),
+  );
+  const max = flat
+    ? Math.min(limit - c.stock[id], available)
+    : Math.min(1, available, 100 - c.stock[id]);
+  const quantity = order === "max" ? Math.max(1, max) : order;
+  const cost = Object.fromEntries(
+    entries.map(([k, n]) => [k, n * quantity * factor]),
+  );
+  return { quantity, cost, canBuy: quantity <= max, max };
+}
+function record(c: Colony, id: string, quantity: number) {
+  return [{ time: c.at, id, quantity }, ...c.log].slice(0, 20);
+}
+export function buy(c: Colony, id: string, order: Order): Colony {
+  if (order !== "max" && (!Number.isSafeInteger(order) || order < 1))
+    throw new Error("Invalid quantity");
+  const { quantity, cost, canBuy } = quote(c, id, order);
+  if (!canBuy) throw new Error("Insufficient resources");
+  const stock = { ...c.stock };
+  for (const [key, n] of Object.entries(cost))
+    stock[key] = Math.max(0, stock[key] - n);
+  stock[id] += quantity;
+  return { ...c, stock, log: record(c, id, quantity) };
+}
+export function ascend(c: Colony): Colony {
+  if (c.stock.energy < ascensionCost || c.ascensions >= 100)
+    throw new Error("Ascension unavailable");
+  return {
+    ...start(c.at),
+    ascensions: c.ascensions + 1,
+    harvest: c.harvest,
+    log: record(c, "ascend", 1),
+  };
+}
