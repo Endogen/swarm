@@ -64,3 +64,45 @@ test("upgrades increase output and price, ascension resets stock but keeps boost
   assert.equal(reborn.ascensions, 1);
   assert.equal(production(reborn).larva, 2);
 });
+test("structures, scouts and ascension multiply output, including offline", () => {
+  const home = start(1000);
+  assert.equal(home.harvest, 0);
+  assert.equal(home.log[0].quantity, 1);
+  assert.equal(advance(home, home.at), home);
+  home.ascensions = 1;
+  Object.assign(home.stock, {
+    nexus: 5,
+    hatchery: 2,
+    expansion: 3,
+    swarmling: 10,
+    drone: 4,
+    queen: 1,
+  });
+  const c = advance(home, 2000);
+  assert.equal(c.stock.energy, 1);
+  assert.equal(c.stock.larva, 80);
+  assert.ok(Math.abs(c.stock.territory - 1.4) < 1e-8);
+  assert.equal(c.harvest, 12);
+  assert.equal(c.stock.meat, 47);
+  c.stock.energy = 1000;
+  const reset = ascend(c);
+  assert.equal(reset.harvest, 12);
+  assert.equal(reset.log[0].quantity, 1);
+  assert.equal(reset.log[1].id, "start");
+  reset.ascensions = 100;
+  reset.stock.energy = 1000;
+  assert.throws(() => ascend(reset));
+});
+test("quotes enforce scaling, caps and one structure per purchase", () => {
+  const c = start(1000);
+  c.stock.meat = 999;
+  c.stock.hatchery = 1;
+  assert.equal(quote(c, "hatchery", 1).canBuy, false);
+  c.stock.meat = 1e200;
+  c.stock.larva = 1e200;
+  c.stock.drone = 1e200;
+  assert.equal(quote(c, "drone", 1).max, 0);
+  assert.equal(quote(c, "hatchery", "max").quantity, 1);
+  c.stock.hatchery = 100;
+  assert.equal(quote(c, "hatchery", 1).max, 0);
+});
