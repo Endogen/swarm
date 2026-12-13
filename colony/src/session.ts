@@ -15,15 +15,17 @@ async function request(path: string, body?: object) {
   if (!response.ok) throw Error("Connection interrupted. Reconnecting…");
   return response.json();
 }
-export function useSession() {
+export function useSession(showBoard: boolean) {
+  const [rank, setRank] = useState(0);
+  const pending = useRef(false);
   const [snapshot, setSnapshot] = useState<{
     player: Player;
     received: number;
   }>();
   const [board, setBoard] = useState<Standing[]>([]);
-  const [error, setError] = useState("");
+
   const [offline, setOffline] = useState(false);
-  const [busy, setBusy] = useState(false);
+
   const [, tick] = useState(0);
   const revision = useRef(-1);
   function accept(player: Player) {
@@ -32,32 +34,72 @@ export function useSession() {
     setSnapshot({ player, received: performance.now() });
   }
   async function refresh() {
+    if (pending.current) return;
+    pending.current = true;
     try {
-      accept(await request("session", {}));
-      setBoard(await request("board"));
+      const current: Player = await request(
+        "session",
+        revision.current < 0 ? {} : undefined,
+      );
+      accept(current);
+      if (showBoard) {
+        const list: Standing[] = await request("board");
+        setBoard(list);
+        setRank(list.findIndex((p) => p.id === current.id) + 1);
+      } else setRank((await request("rank")).rank);
       setOffline(false);
     } catch {
       setOffline(true);
+    } finally {
+      pending.current = false;
     }
   }
+  usePolling(showBoard, refresh, tick);
+  const { send, busy, error, clear } = useOrders(revision, accept, refresh);
+  const colony = snapshot && project(snapshot.player, snapshot.received);
+  return {
+    player: snapshot?.player,
+    board,
+    rank,
+    colony,
+    send,
+    error,
+    offline,
+    busy,
+    clear,
+  };
+}
+
+function usePolling(
+  showBoard: boolean,
+  refresh: () => Promise<void>,
+  tick: React.Dispatch<React.SetStateAction<number>>,
+) {
   useEffect(() => {
     void refresh();
-    const poll = setInterval(() => {
-      if (!document.hidden) void refresh();
-    }, 5000);
+
     const update = setInterval(() => {
-      if (!document.hidden) tick((x) => x + 1);
+      if (!document.hidden && !showBoard) tick((x) => x + 1);
     }, 250);
     const wake = () => {
       if (!document.hidden) void refresh();
     };
+    const poll = setInterval(wake, 5000);
     document.addEventListener("visibilitychange", wake);
     return () => {
       clearInterval(poll);
       clearInterval(update);
       document.removeEventListener("visibilitychange", wake);
     };
-  }, []);
+  }, [showBoard]);
+}
+function useOrders(
+  revision: React.RefObject<number>,
+  accept: (p: Player) => void,
+  refresh: () => Promise<void>,
+) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
   async function send(action: Action) {
     setBusy(true);
     setError("");
@@ -65,26 +107,16 @@ export function useSession() {
       accept(await request("action", { ...action, version: revision.current }));
       return true;
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not save");
+      setError(String(e).replace(/^Error: /, ""));
       void refresh();
       return false;
     } finally {
       setBusy(false);
     }
   }
-  const base = snapshot?.player.colony;
-  const colony =
-    base && snapshot
-      ? advance(base, base.at + performance.now() - snapshot.received)
-      : undefined;
-  return {
-    player: snapshot?.player,
-    board,
-    colony,
-    send,
-    error,
-    offline,
-    busy,
-    clear: () => setError(""),
-  };
+  return { send, busy, error, clear: () => setError("") };
+}
+
+function project({ colony }: Player, received: number) {
+  return advance(colony, colony.at + performance.now() - received);
 }

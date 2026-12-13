@@ -38,22 +38,23 @@ const boosts: Record<string, string> = {
   territory: "adaptation",
 };
 function multiplier(c: Colony, key: string) {
-  return 2 ** ((c.stock[boosts[key]] ?? 0) + c.ascensions);
+  const boost = boosts[key];
+  return 2 ** ((boost ? c.stock[boost] : 0) + c.ascensions);
 }
 export function output(c: Colony, item: Item) {
   return item.rate * multiplier(c, item.output);
 }
+const structures = catalog.filter((x) => x.group === "Structures");
 export function production(c: Colony): Stock {
   const s = c.stock;
   const rates: Stock = {
-    larva:
-      (s.invisiblehatchery + 2 * s.hatchery + 10 * s.expansion) *
-      multiplier(c, "larva"),
-    energy: s.nexus * 0.1 * multiplier(c, "energy"),
+    larva: s.invisiblehatchery * multiplier(c, "larva"),
+    energy: 0,
     territory: 0,
   };
   for (const unit of workers) rates[unit.output] = s[unit.id] * output(c, unit);
-  for (const unit of scouts) rates.territory += s[unit.id] * output(c, unit);
+  for (const unit of [...structures, ...scouts])
+    rates[unit.output] += s[unit.id] * output(c, unit);
   return rates;
 }
 // Integrate the finite chain analytically. Each higher tier contributes
@@ -62,7 +63,8 @@ function cascade(c: Colony, dt: number, stock: Stock) {
   let biomass = 0;
   for (let i = 0; i < workers.length; i++) {
     let amount = c.stock[workers[i].id];
-    for (let j = i; j >= 0 && amount > 0; j--) {
+    if (!amount) continue;
+    for (let j = i; j >= 0; j--) {
       const unit = workers[j];
       amount = Math.min(limit, (amount * output(c, unit) * dt) / (i - j + 1));
       stock[unit.output] = Math.min(limit, stock[unit.output] + amount);

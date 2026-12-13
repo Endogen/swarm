@@ -27,15 +27,18 @@ function read(row: Record<string, unknown>): Player {
     colony: advance(JSON.parse(String(row.state)), Date.now()),
   };
 }
+function validName(value: unknown) {
+  if (
+    typeof value !== "string" ||
+    !/^[a-zA-Z0-9][a-zA-Z0-9 _-]{1,19}$/.test(value.trim())
+  )
+    throw Error("Use 2–20 letters, digits, spaces, underscores or dashes.");
+  return value.trim();
+}
 function apply(p: Player, body: Record<string, unknown>) {
   switch (body.type) {
     case "rename": {
-      if (
-        typeof body.name !== "string" ||
-        !/^[a-zA-Z0-9][a-zA-Z0-9 _-]{1,19}$/.test(body.name.trim())
-      )
-        throw Error("Use 2–20 letters, digits, spaces, underscores or dashes.");
-      p.name = body.name.trim();
+      p.name = validName(body.name);
       break;
     }
     case "buy": {
@@ -110,6 +113,7 @@ export function openServer(file: string) {
       contentSecurityPolicy: { directives: { upgradeInsecureRequests: null } },
     }),
   );
+  if (process.env.TRUST_PROXY) app.set("trust proxy", process.env.TRUST_PROXY);
   app.use(express.static("dist"));
   app.use(
     "/api",
@@ -132,12 +136,21 @@ export function openServer(file: string) {
     res.locals.player = register(db, res);
     next();
   });
-  app.post("/api/session", (_req, res) => res.json(res.locals.player));
-  app.get("/api/board", (_req, res) => {
+  app
+    .route("/api/session")
+    .get((_req, res) => res.json(res.locals.player))
+    .post((_req, res) => res.json(res.locals.player));
+  function standings() {
     if (!cache?.length || Date.now() - cache[0].at >= 2000)
       cache = snapshot(db);
-    res.json(cache);
-  });
+    return cache;
+  }
+  app.get("/api/board", (_req, res) => res.json(standings()));
+  app.get("/api/rank", (_req, res) =>
+    res.json({
+      rank: standings().findIndex((p) => p.id === res.locals.player.id) + 1,
+    }),
+  );
   app.post("/api/action", (req, res) => {
     const player: Player = res.locals.player;
     if (req.body.version !== player.version)
@@ -145,11 +158,9 @@ export function openServer(file: string) {
     try {
       apply(player, req.body);
     } catch (error) {
-      return res
-        .status(400)
-        .json({
-          error: error instanceof Error ? error.message : "Invalid action",
-        });
+      return res.status(400).json({
+        error: error instanceof Error ? error.message : "Invalid action",
+      });
     }
     if (
       db

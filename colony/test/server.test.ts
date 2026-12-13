@@ -102,3 +102,27 @@ test("scores cannot be posted, invalid actions do not spend a revision", async (
     200,
   );
 });
+test("polling never creates a player, ranks are compact and names are unique", async (t) => {
+  const api = await serve();
+  t.after(api.close);
+  assert.equal((await api.request("session")).status, 401);
+  const a = await joinGame(api.request);
+  const b = await joinGame(api.request);
+  assert.equal((await api.request("session", a.cookie)).status, 200);
+  assert.equal(
+    (
+      await api.request("action", b.cookie, {
+        type: "rename",
+        name: a.player.name.toLowerCase(),
+        version: 0,
+      })
+    ).status,
+    400,
+  );
+  const board = await (await api.request("board", a.cookie)).json();
+  assert.equal(board.length, 2);
+  const result = await (await api.request("rank", a.cookie)).json();
+  assert.deepEqual(result, {
+    rank: board.findIndex((r: { id: string }) => r.id === a.player.id) + 1,
+  });
+});

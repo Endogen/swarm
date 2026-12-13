@@ -354,7 +354,6 @@ main {
 }
 .resource .art {
   font-size: clamp(44px, 4.2vw, 64px);
-  filter: drop-shadow(0 0 12px var(--glow));
 }
 .meat {
   --glow: #ff3a7338;
@@ -855,22 +854,8 @@ tbody tr:hover,
   animation: none !important;
   transition: none !important;
 }
-.resource .art {
-  filter: none;
-  box-shadow: none;
-  background-color: transparent;
-}
 .resource {
-  position: relative;
-  isolation: isolate;
-}
-.resource:before {
-  content: "";
-  position: absolute;
-  inset: -22px 0;
-  z-index: -1;
-  background: radial-gradient(circle at 22% 50%, var(--glow), transparent 30%);
-  opacity: 0.55;
+  background: radial-gradient(ellipse at 22% 50%, var(--glow), transparent 40%);
 }
 @media (min-width: 1051px) {
   .world {
@@ -1050,9 +1035,7 @@ tbody tr:hover,
   .resource:nth-child(odd) {
     border: 0;
   }
-  .resource:before {
-    inset: -10px 0;
-  }
+
   .resource div > span {
     font-size: 12px;
   }

@@ -106,3 +106,14 @@ test("quotes enforce scaling, caps and one structure per purchase", () => {
   c.stock.hatchery = 100;
   assert.equal(quote(c, "hatchery", 1).max, 0);
 });
+test("structure descriptions use the same rates as actual production", () => {
+  const home = start(0);
+  for (const building of catalog.filter((x) => x.group === "Structures")) {
+    const rate = production(home)[building.output];
+    home.stock[building.id] = 1;
+    assert.ok(
+      Math.abs(production(home)[building.output] - rate - building.rate) <
+        1e-10,
+    );
+  }
+});

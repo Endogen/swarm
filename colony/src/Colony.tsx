@@ -53,21 +53,7 @@ export function World({
   useEffect(() => {
     count.current = population;
   }, [population]);
-  useEffect(() => {
-    let cleanup: (() => void) | undefined,
-      done = false;
-    if (motion)
-      void import("./flight.ts")
-        .then(({ attach }) => {
-          if (!done && holder.current)
-            cleanup = attach(holder.current, () => count.current);
-        })
-        .catch(() => {});
-    return () => {
-      done = true;
-      cleanup?.();
-    };
-  }, [motion]);
+  useFlight(motion, holder, count);
   return (
     <div className={"world " + (expanded ? "expanded" : "")} ref={holder}>
       <div className="worldContent">
@@ -159,18 +145,7 @@ function UnitRow({
           )}
         </p>
       </div>
-      <div className="cost" aria-label="Cost">
-        {!maxed &&
-          Object.entries(cost).map(([k, n]) => (
-            <span key={k} className={n > c.stock[k] ? "short" : ""}>
-              <Art id={k} />
-              {format(n)}{" "}
-              {k === "larva" && n === 1
-                ? "Larva"
-                : names[k] + (n > 1 && !resources.includes(k) ? "s" : "")}
-            </span>
-          ))}
-      </div>
+      {!maxed && <Cost cost={cost} c={c} />}
       <button
         className="primary"
         disabled={!canBuy || busy}
@@ -255,24 +230,11 @@ function Log({ c }: { c: Colony }) {
         Activity log
       </h2>
       {c.log.slice(0, open ? 20 : 4).map(({ time, id, quantity }, i) => {
-        const group = catalog.find((x) => x.id === id)?.group;
-        const verb =
-          group &&
-          { Units: "Hatched", Structures: "Built", Upgrades: "Upgraded" }[
-            group
-          ];
+        const { group, message } = describe(id, quantity);
         return (
           <div key={time + "-" + i}>
             {group ? <Plus /> : <Check />}
-            {group
-              ? verb +
-                " " +
-                (group === "Upgrades"
-                  ? names[id]
-                  : format(quantity) + " " + unitName(id, quantity))
-              : id === "start"
-                ? "Colony established"
-                : "Colony ascended"}
+            {message}
             <time>
               {new Date(time).toLocaleTimeString([], {
                 hour: "2-digit",
@@ -371,4 +333,59 @@ export function Workshop(props: Controls) {
       </aside>
     </div>
   );
+}
+
+function Cost({ cost, c }: { cost: Colony["stock"]; c: Colony }) {
+  return (
+    <div className="cost" aria-label="Cost">
+      {Object.entries(cost).map(([k, n]) => (
+        <span key={k} className={n > c.stock[k] ? "short" : ""}>
+          <Art id={k} />
+          {format(n)}{" "}
+          {k === "larva" && n === 1
+            ? "Larva"
+            : names[k] + (n > 1 && !resources.includes(k) ? "s" : "")}
+        </span>
+      ))}
+    </div>
+  );
+}
+function describe(id: string, quantity: number) {
+  const group = catalog.find((x) => x.id === id)?.group;
+  const verb =
+    group &&
+    { Units: "Hatched", Structures: "Built", Upgrades: "Upgraded" }[group];
+  return {
+    group,
+    message: group
+      ? verb +
+        " " +
+        (group === "Upgrades"
+          ? names[id]
+          : format(quantity) + " " + unitName(id, quantity))
+      : id === "start"
+        ? "Colony established"
+        : "Colony ascended",
+  };
+}
+function useFlight(
+  motion: boolean,
+  holder: React.RefObject<HTMLDivElement | null>,
+  count: React.RefObject<number>,
+) {
+  useEffect(() => {
+    let cleanup: (() => void) | undefined,
+      done = false;
+    if (motion)
+      void import("./flight.ts")
+        .then(({ attach }) => {
+          if (!done && holder.current)
+            cleanup = attach(holder.current, () => count.current);
+        })
+        .catch(() => console.warn("Flight unavailable. Using still scenery."));
+    return () => {
+      done = true;
+      cleanup?.();
+    };
+  }, [motion]);
 }

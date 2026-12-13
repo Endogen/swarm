@@ -39,7 +39,7 @@ function spores() {
       brightness=sin(age*3.14159)*(.55+.35*sin(clock*2.+165.*p.x)+pulse);
       float x=(p.x-.5)*wide*1.6+.045*sin(age*7.+250.*p.z);
       gl_Position=projectionMatrix*modelViewMatrix*vec4(x,(age-.5)*1.6,p.z*.7-.35,1.);
-      gl_PointSize=(2.+6.*p.z*p.z)*(1.+pulse);
+      gl_PointSize=(3.+9.*p.z*p.z)*(1.+pulse);
     }`,
     fragmentShader: `
    varying float brightness;
@@ -52,7 +52,7 @@ function spores() {
   cloud.frustumCulled = false;
   return cloud;
 }
-function flock() {
+export function flock() {
   const geo = new SphereGeometry(1, 10, 6);
   const body = new InstancedMesh(
     geo,
@@ -107,7 +107,7 @@ function flock() {
         0.12 * Math.sin(a * 2) +
         0.018 * Math.cos(t * 2 + phase);
       const z = 0.38 * Math.sin(a);
-      const k = 0.004 + band * 0.004;
+      const k = 0.006 + band * 0.009;
       dummy.position.set(x, y, z);
       dummy.rotation.set(0, a + Math.PI / 2, 0.25 * Math.cos(2 * a));
       place(body, i, k * 1.5, k * 0.36, k * 0.46);
@@ -137,6 +137,14 @@ export function attach(host: HTMLElement, getPopulation: () => number) {
     alpha: true,
     antialias: true,
   });
+  return animate(host, canvas, renderer, getPopulation);
+}
+function animate(
+  host: HTMLElement,
+  canvas: HTMLCanvasElement,
+  renderer: WebGLRenderer,
+  getPopulation: () => number,
+) {
   const scene = new Scene(),
     camera = new PerspectiveCamera(38, 1, 0.1, 10);
   camera.position.z = 2;
@@ -145,15 +153,7 @@ export function attach(host: HTMLElement, getPopulation: () => number) {
   scene.add(cloud, ...swarm.meshes);
   host.append(canvas);
   const uniforms = cloud.material.uniforms;
-  const resize = new ResizeObserver(() => {
-    const { clientWidth: w, clientHeight: h } = host;
-    if (!w || !h) return;
-    camera.aspect = uniforms.wide.value = w / h;
-    camera.updateProjectionMatrix();
-    renderer.setPixelRatio(Math.min(1.6, devicePixelRatio));
-    renderer.setSize(w, h);
-  });
-  resize.observe(host);
+  const resize = fit(host, camera, renderer, uniforms.wide);
   let visible = true,
     previous = getPopulation(),
     target = 0;
@@ -166,10 +166,13 @@ export function attach(host: HTMLElement, getPopulation: () => number) {
   }
   host.addEventListener("pointermove", move);
   renderer.setAnimationLoop((ms) => {
-    if (!visible || document.hidden) return;
+    if (!visible) return;
     const t = ms / 1000,
       n = getPopulation();
-    if (n > previous) uniforms.pulse.value = 1;
+    uniforms.pulse.value = Math.max(
+      uniforms.pulse.value,
+      Math.sign(n - previous),
+    );
     previous = n;
     uniforms.pulse.value *= 0.94;
     uniforms.clock.value = t;
@@ -182,12 +185,35 @@ export function attach(host: HTMLElement, getPopulation: () => number) {
     resize.disconnect();
     observer.disconnect();
     host.removeEventListener("pointermove", move);
-    for (const mesh of [cloud, ...swarm.meshes]) {
-      mesh.geometry.dispose();
-      mesh.material.dispose();
-      if (mesh instanceof InstancedMesh) mesh.dispose();
-    }
+    cloud.geometry.dispose();
+    cloud.material.dispose();
+    disposeFlock(swarm.meshes);
     renderer.dispose();
     canvas.remove();
   };
+}
+
+function fit(
+  host: HTMLElement,
+  camera: PerspectiveCamera,
+  renderer: WebGLRenderer,
+  wide: { value: number },
+) {
+  const resize = new ResizeObserver(() => {
+    const { clientWidth: w, clientHeight: h } = host;
+    if (w * h === 0) return;
+    camera.aspect = wide.value = w / h;
+    camera.updateProjectionMatrix();
+    renderer.setPixelRatio(Math.min(1.6, devicePixelRatio));
+    renderer.setSize(w, h);
+  });
+  resize.observe(host);
+  return resize;
+}
+function disposeFlock(meshes: ReturnType<typeof flock>["meshes"]) {
+  meshes[0].geometry.dispose();
+  for (const mesh of meshes) {
+    mesh.material.dispose();
+    mesh.dispose();
+  }
 }

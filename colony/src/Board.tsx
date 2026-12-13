@@ -59,7 +59,9 @@ export function Board({ players, id }: { players: Standing[]; id: string }) {
   const [sort, set] = useState<Metric>("harvest");
   const [search, find] = useState("");
   const [target, select] = useState("");
+  if (!players.length) return <p>Loading standings…</p>;
   const rows = rank(players, sort);
+  const columns = [sort, ...keys.filter((k) => k !== sort)];
   const me = rows.find((p) => p.id === id);
   const other = rows.find((p) => p.id === target);
   const matches = rows
@@ -120,7 +122,7 @@ export function Board({ players, id }: { players: Standing[]; id: string }) {
               <tr>
                 <th>#</th>
                 <th>Player</th>
-                {keys.map((k) => (
+                {columns.map((k) => (
                   <th key={k} aria-sort={sort === k ? "descending" : "none"}>
                     <button onClick={() => set(k)}>
                       {metrics[k]}
@@ -130,31 +132,7 @@ export function Board({ players, id }: { players: Standing[]; id: string }) {
                 ))}
               </tr>
             </thead>
-            <tbody>
-              {matches.map((p) => (
-                <tr
-                  key={p.id}
-                  className={p.id === id ? "mine" : ""}
-                  onClick={() => p.id !== id && select(p.id)}
-                >
-                  <td>{p.rank}</td>
-                  <td>
-                    {p.id === id ? (
-                      <b>{p.name} · You</b>
-                    ) : (
-                      <button>
-                        {p.name} <ArrowUpRight />
-                      </button>
-                    )}
-                  </td>
-                  {keys.map((k) => (
-                    <td key={k} className={sort === k ? "win" : ""}>
-                      {format(p[k], 2)}
-                    </td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
+            <Rows {...{ matches, sort, id, select, columns }} />
           </table>
         </div>
         {!matches.length && <p>No players match your search.</p>}
@@ -170,5 +148,47 @@ export function Board({ players, id }: { players: Standing[]; id: string }) {
         <Comparison me={me} other={other} close={() => select("")} />
       )}
     </section>
+  );
+}
+
+function Rows({
+  matches,
+  sort,
+  id,
+  select,
+  columns,
+}: {
+  matches: (Row & { rank: number })[];
+  sort: Metric;
+  id: string;
+  select: (id: string) => void;
+  columns: Metric[];
+}) {
+  return (
+    <tbody>
+      {matches.map((p) => (
+        <tr
+          key={p.id}
+          className={p.id === id ? "mine" : ""}
+          onClick={() => p.id !== id && select(p.id)}
+        >
+          <td>{p.rank}</td>
+          <td>
+            {p.id === id ? (
+              <b>{p.name} · You</b>
+            ) : (
+              <button>
+                {p.name} <ArrowUpRight />
+              </button>
+            )}
+          </td>
+          {columns.map((k) => (
+            <td key={k} className={sort === k ? "win" : ""}>
+              {format(p[k], 2)}
+            </td>
+          ))}
+        </tr>
+      ))}
+    </tbody>
   );
 }
