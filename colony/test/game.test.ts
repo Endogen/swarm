@@ -117,3 +117,12 @@ test("structure descriptions use the same rates as actual production", () => {
     );
   }
 });
+test("a hatch that cannot increase the stored count never consumes resources", () => {
+  const c = start(0);
+  c.stock.drone = 1e17;
+  assert.equal(quote(c, "drone", 1).canBuy, false);
+  assert.throws(() => buy(c, "drone", "max"));
+  c.stock.meat = 1e6;
+  c.stock.larva = 10000;
+  assert.ok(buy(c, "drone", "max").stock.drone > c.stock.drone);
+});

@@ -43,6 +43,7 @@ export const de: Record<Key, string> = {
   "workshop.awayHint": "Dein Schwarm produziert weiter, während du weg bist.",
   "workshop.levelHint":
     "Jede Stufe kostet viermal so viel wie die vorige. Höchststufe 100.",
+  "wait.tooSmall": "Menge für diesen Bestand zu klein",
   "wait.ready": "Bereit in ~{time}",
   "wait.noIncome": "Noch keine {unit}-Produktion",
   "wait.needs": "Noch {n} {unit} nötig",

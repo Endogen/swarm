@@ -18,3 +18,4 @@
 - Fetched the fork and confirmed a clean checkout at e36c20c. Reviewed ranked gameplay, server, UI, hints, translations and tests. The original 25 tests passed.
 - Reproduced undercounted decimals, missing suffixes and rounded-up scientific values in the formatter. Added failing tests before changing magnitude selection and decimal truncation. All four rank tests and the type check passed.
 - Verified two API requests that returned HTTP 500 and added regressions. Restrict ranking keys to actual metrics and preserve client error codes from the JSON parser. Replayed the requests and checked unchanged revisions.
+- Reproduced a hatch at 100 quadrillion drones that spent resources and logged an order without increasing the stock. The shared quote now blocks such orders and the UI explains why in both languages. Checked a larger batch still works.

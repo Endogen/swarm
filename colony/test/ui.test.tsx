@@ -312,3 +312,14 @@ it("plays in German and remembers a switch to English", async () => {
   browserLanguages("de-DE");
   expect(detectLanguage()).toBe("en");
 });
+it("explains why a tiny batch cannot be hatched at a huge population", () => {
+  const c = start(0);
+  c.stock.drone = 1e17;
+  render(<Workshop c={c} act={vi.fn()} busy={false} />);
+  expect(
+    screen
+      .getByRole("button", { name: "Hatch 1 Drone" })
+      .hasAttribute("disabled"),
+  ).toBe(true);
+  expect(screen.getByText("Batch too small for this population")).toBeTruthy();
+});

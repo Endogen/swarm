@@ -197,7 +197,7 @@ function UnitRow({
   guided?: boolean;
 }) {
   const { id, group } = item;
-  const { quantity, cost, canBuy } = quote(c, id, order);
+  const { quantity, cost, canBuy, tooSmall } = quote(c, id, order);
   const rate = output(c, item);
   const maxed = group !== "Units" && c.stock[id] >= 100;
   return (
@@ -219,7 +219,7 @@ function UnitRow({
         </p>
         {tip}
       </div>
-      {!maxed && <Cost cost={cost} c={c} wait={!canBuy} />}
+      {!maxed && <Cost cost={cost} c={c} wait={!canBuy} tooSmall={tooSmall} />}
       <button
         className={"primary" + (guided && canBuy && !busy ? " guided" : "")}
         disabled={!canBuy || busy}
@@ -520,10 +520,12 @@ function Cost({
   cost,
   c,
   wait,
+  tooSmall,
 }: {
   cost: Colony["stock"];
   c: Colony;
   wait: boolean;
+  tooSmall: boolean;
 }) {
   return (
     <div className="cost" aria-label={t("unit.cost")}>
@@ -533,7 +535,11 @@ function Cost({
           {format(n)} {name(k, n)}
         </span>
       ))}
-      {wait && <Wait c={c} cost={cost} />}
+      {tooSmall ? (
+        <span className="eta">{t("wait.tooSmall")}</span>
+      ) : (
+        wait && <Wait c={c} cost={cost} />
+      )}
     </div>
   );
 }

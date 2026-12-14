@@ -42,6 +42,7 @@ export const en = {
   "workshop.awayHint": "Your swarm keeps producing while you’re away.",
   "workshop.levelHint":
     "Each level costs four times as much as the last. Maximum level 100.",
+  "wait.tooSmall": "Batch too small for this population",
   "wait.ready": "Ready in ~{time}",
   "wait.noIncome": "No {unit} income yet",
   "wait.needs": "Needs {n} more {unit}",

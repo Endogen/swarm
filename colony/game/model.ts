@@ -103,7 +103,16 @@ export function quote(c: Colony, id: string, order: Order) {
   const cost = Object.fromEntries(
     entries.map(([k, n]) => [k, n * quantity * factor]),
   );
-  return { quantity, cost, canBuy: quantity <= max, max };
+  // At large populations a small purchase can round back to the same
+  // count. Do not spend resources or record an order in that case.
+  const tooSmall = c.stock[id] + quantity === c.stock[id];
+  return {
+    quantity,
+    cost,
+    canBuy: quantity <= max && !tooSmall,
+    max,
+    tooSmall,
+  };
 }
 function record(c: Colony, id: string, quantity: number) {
   return [{ time: c.at, id, quantity }, ...c.log].slice(0, 20);
