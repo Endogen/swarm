@@ -1,3 +1,4 @@
+import { readPreference, savePreference } from "./preferences.ts";
 import { useEffect, useState } from "react";
 
 import { IconAlienFilled, IconHexagons } from "@tabler/icons-react";
@@ -41,16 +42,15 @@ function chime() {
   osc.stop(now + 0.33);
 }
 function preference(key: string, fallback: boolean) {
-  return localStorage.getItem(key) === null
-    ? fallback
-    : localStorage.getItem(key) === "true";
+  const stored = readPreference(key);
+  return stored === null ? fallback : stored === "true";
 }
 function useSetting(key: string, fallback: boolean) {
   const [value, set] = useState(() => preference(key, fallback));
   return [
     value,
     () => {
-      localStorage.setItem(key, String(!value));
+      savePreference(key, String(!value));
       set(!value);
     },
   ] as const;

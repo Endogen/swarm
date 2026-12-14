@@ -1,3 +1,4 @@
+import { readPreference, savePreference } from "./preferences.ts";
 import { createElement, Fragment, type ReactNode } from "react";
 import { en, enNames, enDescriptions, type Key } from "./locales/en.ts";
 import { de, deNames, deDescriptions } from "./locales/de.ts";
@@ -12,11 +13,11 @@ const packs = {
 };
 const storageKey = "language";
 const supported = (value: unknown): value is Lang =>
-  typeof value === "string" && value in languages;
+  typeof value === "string" && Object.hasOwn(languages, value);
 
 // A saved choice wins; otherwise follow the browser's preferred languages.
 export function detectLanguage(): Lang {
-  const saved = localStorage.getItem(storageKey);
+  const saved = readPreference(storageKey);
   if (supported(saved)) return saved;
   const preferred = navigator.languages?.length
     ? navigator.languages
@@ -34,7 +35,7 @@ export function setLanguage(lang: Lang, remember = false) {
   plurals = new Intl.PluralRules(lang);
   setNumberLocale(lang);
   document.documentElement.lang = lang;
-  if (remember) localStorage.setItem(storageKey, lang);
+  if (remember) savePreference(storageKey, lang);
 }
 export const language = () => current;
 

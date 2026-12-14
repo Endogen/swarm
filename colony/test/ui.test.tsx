@@ -371,3 +371,38 @@ it("refreshes both sides of an open comparison every five seconds", async () => 
   expect(detail.queryByText("Vega")).toBeTruthy();
   expect(detail.getByText("734")).toBeTruthy();
 });
+it("lets an ascended player opt back into hints on the first visit", async () => {
+  serveColony({ ...start(0), ascensions: 1 });
+  render(<App />);
+  await screen.findByText("Vesper Prime");
+  press("Settings");
+  const hints = screen.getByLabelText("Beginner hints") as HTMLInputElement;
+  expect(hints.checked).toBe(false);
+  fireEvent.click(hints);
+  expect(hints.checked).toBe(true);
+  expect(hint()).toContain("Drones gather biomass");
+});
+it("ignores an invalid saved language", () => {
+  localStorage.setItem("language", "constructor");
+  browserLanguages("de-DE");
+  expect(detectLanguage()).toBe("de");
+});
+it("keeps settings usable when browser storage is blocked", async () => {
+  const denied = () => {
+    throw new DOMException("Access denied", "SecurityError");
+  };
+  vi.spyOn(Storage.prototype, "getItem").mockImplementation(denied);
+  vi.spyOn(Storage.prototype, "setItem").mockImplementation(denied);
+  browserLanguages("en");
+  setLanguage(detectLanguage());
+  serveColony(start(0));
+  render(<App />);
+  await screen.findByText("Vesper Prime");
+  press("Settings");
+  fireEvent.click(screen.getByLabelText("Beginner hints"));
+  expect(hint()).toBe("");
+  fireEvent.change(screen.getByLabelText("Language"), {
+    target: { value: "de" },
+  });
+  expect(screen.getByLabelText("Sprache")).toBeTruthy();
+});

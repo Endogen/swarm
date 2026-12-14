@@ -1,3 +1,4 @@
+import { readPreference, savePreference } from "./preferences.ts";
 import { useEffect, useState } from "react";
 import type { Colony } from "../game/model.ts";
 import type { Key } from "./locales/en.ts";
@@ -67,7 +68,7 @@ type Saved = { off?: boolean; done: string[] };
 const key = "guide";
 function load(): Saved | undefined {
   try {
-    const value = JSON.parse(localStorage.getItem(key) ?? "null");
+    const value = JSON.parse(readPreference(key) ?? "null");
     return value && Array.isArray(value.done) ? value : undefined;
   } catch {
     return undefined;
@@ -82,24 +83,22 @@ export type Guide = {
 };
 export function useGuide(c: Colony | undefined): Guide {
   // Players who ascended before hints existed already know the basics.
-  const [fresh] = useState(() => !load());
-  const [saved, setSaved] = useState<Saved>(() => load() ?? { done: [] });
+  const [saved, setSaved] = useState(load);
+  useEffect(() => {
+    if (saved) savePreference(key, JSON.stringify(saved));
+  }, [saved]);
   function update(change: (s: Saved) => Saved) {
-    setSaved((current) => {
-      const next = change(current);
-      localStorage.setItem(key, JSON.stringify(next));
-      return next;
-    });
+    setSaved((current) => change(current ?? { done: [] }));
   }
   const complete = (...ids: string[]) =>
     update((s) => {
       const added = ids.filter((id) => !s.done.includes(id));
       return added.length ? { ...s, done: [...s.done, ...added] } : s;
     });
-  const pending = lessons.filter((l) => !saved.done.includes(l.id));
+  const pending = lessons.filter((l) => !saved?.done.includes(l.id));
   const satisfied = c
     ? pending
-        .filter((l) => l.done(c) || (fresh && c.ascensions > 0))
+        .filter((l) => l.done(c) || (!saved && c.ascensions > 0))
         .map((l) => l.id)
     : [];
   useEffect(() => {
@@ -107,14 +106,13 @@ export function useGuide(c: Colony | undefined): Guide {
   }, [satisfied.join()]);
   const open = pending.filter((l) => !satisfied.includes(l.id));
   const lesson =
-    c && !saved.off ? open.find((l) => l.when?.(c) ?? true) : undefined;
-  const enabled = !saved.off && open.length > 0;
+    c && !saved?.off ? open.find((l) => l.when?.(c) ?? true) : undefined;
+  const enabled = !saved?.off && open.length > 0;
   return {
     lesson,
     enabled,
     complete,
     // Turning hints back on replays them; finished steps clear themselves.
-    toggle: () =>
-      update(() => (enabled ? { ...saved, off: true } : { done: [] })),
+    toggle: () => update((s) => (enabled ? { ...s, off: true } : { done: [] })),
   };
 }
