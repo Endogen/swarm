@@ -215,3 +215,22 @@ test("oversized actions get a client error without changing the colony", async (
     0,
   );
 });
+test("an order from an old tab cannot spend another colony's matching revision", async (t) => {
+  const api = await serve();
+  t.after(api.close);
+  const a = await joinGame(api.request),
+    b = await joinGame(api.request);
+  const order = {
+    type: "buy",
+    id: "drone",
+    order: 1,
+    version: 0,
+    playerId: a.player.id,
+  };
+  const misplaced = await api.request("action", b.cookie, order);
+  const saved = await (await api.request("session", b.cookie)).json();
+  assert.equal(saved.colony.stock.drone, 0);
+  assert.equal(saved.version, 0);
+  assert.equal(misplaced.status, 409);
+  assert.equal((await api.request("action", a.cookie, order)).status, 200);
+});

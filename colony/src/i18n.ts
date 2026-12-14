@@ -69,8 +69,8 @@ const errors: Record<string, Key> = {
   "Unknown item": "error.invalid",
   "Unknown action": "error.invalid",
 };
-export function translateError(message: string) {
-  return errors[message] ? t(errors[message]) : message;
+export function errorKey(message: string): Key {
+  return Object.hasOwn(errors, message) ? errors[message] : "error.invalid";
 }
 
 // Like t, but values may be elements, e.g. a bold number inside a sentence.

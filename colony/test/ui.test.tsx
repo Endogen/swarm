@@ -406,3 +406,76 @@ it("keeps settings usable when browser storage is blocked", async () => {
   });
   expect(screen.getByLabelText("Sprache")).toBeTruthy();
 });
+it("ties orders to the displayed colony and translates an existing error after switching language", async () => {
+  vi.stubGlobal("matchMedia", () => ({ matches: true }));
+  let order;
+  vi.stubGlobal("fetch", async (path: string, init: RequestInit) => {
+    if (path === "/api/action") {
+      order = JSON.parse(String(init.body));
+      return Response.json(
+        { error: "That name is already in use." },
+        { status: 400 },
+      );
+    }
+    return Response.json({
+      id: "a",
+      name: "Orion",
+      colony: start(0),
+      version: 0,
+    });
+  });
+  render(<App />);
+  await screen.findByText("Vesper Prime");
+  press("Settings");
+  press("Save name");
+  expect((await screen.findByRole("alert")).textContent).toContain(
+    "already in use",
+  );
+  fireEvent.change(screen.getByLabelText("Language"), {
+    target: { value: "de" },
+  });
+  expect(screen.getByRole("alert").textContent).toContain("bereits vergeben");
+  expect(order).toMatchObject({ playerId: "a", version: 0 });
+});
+it("reports signup limits instead of saying the server is down", async () => {
+  vi.stubGlobal("matchMedia", () => ({ matches: true }));
+  vi.stubGlobal("fetch", async () =>
+    Response.json(
+      { error: "Too many new colonies from this network. Try later." },
+      { status: 429 },
+    ),
+  );
+  render(<App />);
+  await act(async () => {});
+  expect(screen.queryByText(/Too many new colonies/)).toBeTruthy();
+});
+it.each(["changed", "expired"])(
+  "prevents orders after a %s session",
+  async (condition) => {
+    vi.stubGlobal("matchMedia", () => ({ matches: true }));
+    const session = vi
+      .fn()
+      .mockResolvedValueOnce(
+        Response.json({ id: "a", name: "Orion", colony: start(0), version: 3 }),
+      )
+      .mockResolvedValueOnce(
+        condition === "changed"
+          ? Response.json({
+              id: "b",
+              name: "Lyra",
+              colony: start(0),
+              version: 0,
+            })
+          : new Response(null, { status: 401 }),
+      );
+    vi.stubGlobal("fetch", session);
+    render(<App />);
+    await screen.findByText("Vesper Prime");
+    await act(async () => {
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    expect(screen.queryByText(/Reload/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Hatch 1 Drone" })).toBeNull();
+    expect(session.mock.calls[1][1].method).toBe("GET");
+  },
+);

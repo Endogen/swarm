@@ -286,6 +286,10 @@ export function openServer(file: string, options: Options = {}) {
   });
   app.post("/api/action", (req, res) => {
     const player: Player = res.locals.player;
+    // A cookie is shared across tabs. A replacement colony can have the
+    // same revision as the one that was on screen when the order was made.
+    if (req.body.playerId !== undefined && req.body.playerId !== player.id)
+      return res.sendStatus(409);
     if (req.body.version !== player.version)
       return res.status(409).json(player);
     try {

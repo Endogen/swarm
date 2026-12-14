@@ -282,6 +282,7 @@ export function App() {
     busy,
     error,
     offline,
+    problem,
     clear,
     rank,
   } = useSession(page === "Leaderboard");
@@ -307,11 +308,11 @@ export function App() {
     clear();
   }
   const act = createAction(send, close, audio);
-  if (!player || !c)
+  if (!player || !c || problem === "error.session")
     return (
       <div className="loading">
         <IconAlienFilled />
-        {t(offline ? "loading.offline" : "loading.connecting")}
+        {t(problem ?? "loading.connecting")}
       </div>
     );
   const me: Standing = { ...c, id: player.id, name: player.name };

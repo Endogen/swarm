@@ -1,7 +1,16 @@
 import { useEffect, useRef, useState } from "react";
 import { advance } from "../game/model.ts";
 import type { Action, Player, Session } from "../game/protocol.ts";
-import { t, translateError } from "./i18n.ts";
+import { t, errorKey } from "./i18n.ts";
+import type { Key } from "./locales/en.ts";
+
+class RequestError extends Error {
+  key: Key;
+  constructor(key: Key) {
+    super(key);
+    this.key = key;
+  }
+}
 
 export async function request(path: string, body?: object) {
   const response = await fetch("/api/" + path, {
@@ -11,9 +20,18 @@ export async function request(path: string, body?: object) {
     signal: AbortSignal.timeout(10000),
   });
   if (response.status === 400)
-    throw Error(translateError((await response.json()).error));
-  if (response.status === 409) throw Error(t("error.stale"));
-  if (!response.ok) throw Error(t("error.connection"));
+    throw new RequestError(errorKey((await response.json()).error));
+  if (response.status === 401) throw new RequestError("error.session");
+  if (response.status === 429) {
+    const json = response.headers
+      .get("content-type")
+      ?.includes("application/json");
+    throw new RequestError(
+      json && path === "session" && body ? "error.signup" : "error.limit",
+    );
+  }
+  if (response.status === 409) throw new RequestError("error.stale");
+  if (!response.ok) throw new RequestError("error.connection");
   return response.json();
 }
 export function useSession(showBoard: boolean) {
@@ -23,14 +41,17 @@ export function useSession(showBoard: boolean) {
     player: Player;
     received: number;
   }>();
-  const [offline, setOffline] = useState(false);
+  const [problem, setProblem] = useState<Key>();
 
   const [, tick] = useState(0);
-  const revision = useRef(-1);
+  const latest = useRef<Session | undefined>(undefined);
   function accept(player: Session) {
-    if (player.version < revision.current) return;
+    const previous = latest.current;
+    if (previous && previous.id !== player.id)
+      throw new RequestError("error.session");
+    if (previous && player.version < previous.version) return;
     if (player.rank) setRank(player.rank);
-    revision.current = player.version;
+    latest.current = player;
     setSnapshot({ player, received: performance.now() });
   }
   async function refresh() {
@@ -38,16 +59,20 @@ export function useSession(showBoard: boolean) {
     pending.current = true;
     try {
       // One request per poll: the session response carries the server rank.
-      accept(await request("session", revision.current < 0 ? {} : undefined));
-      setOffline(false);
-    } catch {
-      setOffline(true);
+      accept(await request("session", latest.current ? undefined : {}));
+      setProblem(undefined);
+    } catch (e) {
+      setProblem(e instanceof RequestError ? e.key : "loading.offline");
     } finally {
       pending.current = false;
     }
   }
   usePolling(showBoard, refresh, tick);
-  const { send, busy, error, clear } = useOrders(revision, accept, refresh);
+  const { send, busy, error, clear } = useOrders(
+    snapshot?.player,
+    accept,
+    refresh,
+  );
   const colony = snapshot && project(snapshot.player, snapshot.received);
   return {
     player: snapshot?.player,
@@ -55,7 +80,8 @@ export function useSession(showBoard: boolean) {
     colony,
     send,
     error,
-    offline,
+    problem,
+    offline: !!problem,
     busy,
     clear,
   };
@@ -85,27 +111,39 @@ function usePolling(
   }, [showBoard]);
 }
 function useOrders(
-  revision: React.RefObject<number>,
+  player: Player | undefined,
   accept: (p: Session) => void,
   refresh: () => Promise<void>,
 ) {
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useState<Key>();
   async function send(action: Action) {
+    if (!player) return false;
     setBusy(true);
-    setError("");
+    setError(undefined);
     try {
-      accept(await request("action", { ...action, version: revision.current }));
+      accept(
+        await request("action", {
+          ...action,
+          playerId: player.id,
+          version: player.version,
+        }),
+      );
       return true;
     } catch (e) {
-      setError(String(e).replace(/^Error: /, ""));
+      setError(e instanceof RequestError ? e.key : "error.connection");
       void refresh();
       return false;
     } finally {
       setBusy(false);
     }
   }
-  return { send, busy, error, clear: () => setError("") };
+  return {
+    send,
+    busy,
+    error: error ? t(error) : "",
+    clear: () => setError(undefined),
+  };
 }
 
 function project({ colony }: Player, received: number) {

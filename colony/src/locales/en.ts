@@ -139,6 +139,10 @@ export const en = {
   "metric.energy": "Energy",
   "metric.ascensions": "Ascensions",
 
+  "error.session":
+    "This session changed or expired. Reload to connect to the current colony.",
+  "error.signup": "Too many new colonies from this network. Try again later.",
+  "error.limit": "Too many requests from this network. Try again shortly.",
   "error.stale": "Colony updated in another tab. Please retry.",
   "error.connection": "Connection interrupted. Reconnecting…",
   "error.name": "Use 2–20 letters, digits, spaces, underscores or dashes.",

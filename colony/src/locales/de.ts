@@ -141,6 +141,12 @@ export const de: Record<Key, string> = {
   "metric.energy": "Energie",
   "metric.ascensions": "Aufstiege",
 
+  "error.session":
+    "Diese Sitzung hat sich geändert oder ist abgelaufen. Lade die Seite neu, um die aktuelle Kolonie zu öffnen.",
+  "error.signup":
+    "Zu viele neue Kolonien aus diesem Netzwerk. Versuche es später erneut.",
+  "error.limit":
+    "Zu viele Anfragen aus diesem Netzwerk. Versuche es gleich noch einmal.",
   "error.stale":
     "Die Kolonie wurde in einem anderen Tab geändert. Bitte erneut versuchen.",
   "error.connection": "Verbindung unterbrochen. Verbinde neu…",
