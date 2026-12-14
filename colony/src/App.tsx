@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { IconAlienFilled, IconHexagons } from "@tabler/icons-react";
 import {
@@ -16,6 +16,7 @@ import {
 import "@fontsource-variable/inter";
 import "@fontsource-variable/space-grotesk";
 import { useSession } from "./session.ts";
+import { useGuide, type Guide } from "./guide.ts";
 import { Overview, Workshop, Resources, type Controls } from "./Colony.tsx";
 import { ascensionCost } from "../game/model.ts";
 import type { Standing, Action } from "../game/protocol.ts";
@@ -127,6 +128,7 @@ function Header({
   toggleAudio,
   open,
   player,
+  hinted,
 }: {
   page: Page;
   go: (page: Page) => void;
@@ -134,6 +136,7 @@ function Header({
   toggleAudio: () => void;
   open: (value: boolean) => void;
   player: { name: string };
+  hinted?: Page;
 }) {
   return (
     <header>
@@ -153,6 +156,9 @@ function Header({
               >
                 <Icon />
                 {key}
+                {hinted === key && page !== key && (
+                  <span className="dot" aria-label="Has a hint" />
+                )}
               </button>
             );
           })}
@@ -232,6 +238,7 @@ function Content({
   motion,
   rank,
   go,
+  guide,
 }: {
   page: Page;
   me: Standing;
@@ -239,6 +246,7 @@ function Content({
   motion: boolean;
   rank: number;
   go: (page: Page) => void;
+  guide: Guide;
 }) {
   const { c } = controls;
   return (
@@ -252,7 +260,11 @@ function Content({
             rank={rank}
             showBoard={() => go("Leaderboard")}
           />
-          <Workshop {...controls} />
+          <Workshop
+            {...controls}
+            guide={guide}
+            openEvolution={() => go("Evolution")}
+          />
         </>
       )}
       {page === "Evolution" && <Evolution {...controls} />}
@@ -272,6 +284,11 @@ export function App() {
     clear,
     rank,
   } = useSession(page === "Leaderboard");
+  const guide = useGuide(c);
+  // Seeing the Evolution page teaches what ascension is.
+  useEffect(() => {
+    if (page === "Evolution") guide.complete("evolution");
+  }, [page]);
   const [modal, open] = useState(false);
   const [audio, toggleAudio] = useSetting("audio", false);
   const [motion, toggleMotion] = useSetting(
@@ -294,10 +311,13 @@ export function App() {
   const controls = { c, busy: busy || offline, act };
   return (
     <div className={motion ? "" : "still"}>
-      <Header {...{ page, go, audio, toggleAudio, open, player }} />
+      <Header
+        {...{ page, go, audio, toggleAudio, open, player }}
+        hinted={guide.lesson?.target === "Evolution" ? "Evolution" : undefined}
+      />
       <main className="wrap">
         <Alerts offline={offline} error={modal ? "" : error} clear={clear} />
-        <Content {...{ page, me, controls, motion, rank, go }} />
+        <Content {...{ page, me, controls, motion, rank, go, guide }} />
         <Status offline={offline} busy={busy} />
       </main>
       {modal && (
@@ -345,6 +365,14 @@ export function App() {
           <label className="setting">
             Animations
             <input type="checkbox" checked={motion} onChange={toggleMotion} />
+          </label>
+          <label className="setting">
+            Beginner hints
+            <input
+              type="checkbox"
+              checked={guide.enabled}
+              onChange={guide.toggle}
+            />
           </label>
         </Modal>
       )}

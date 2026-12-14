@@ -14,6 +14,8 @@ import {
   Minimize2,
   ChevronRight,
   Clock3,
+  Sparkles,
+  X,
 } from "lucide-react";
 import { IconHexagons } from "@tabler/icons-react";
 import {
@@ -34,6 +36,7 @@ import {
 import { format } from "../game/rank.ts";
 import type { Action } from "../game/protocol.ts";
 import { Art, unitName } from "./common.tsx";
+import type { Guide, Lesson } from "./guide.ts";
 
 export type Controls = { c: Colony; act: (a: Action) => void; busy: boolean };
 export function World({
@@ -54,9 +57,11 @@ export function World({
     count.current = population;
   }, [population]);
   useFlight(motion, holder, count);
-  // New players see the full homeworld; once the swarm exists the scene
-  // shrinks so the hatching controls sit higher on the page.
-  const state = expanded ? "expanded" : population > 0 ? "compact" : "";
+  // New players see the full homeworld; returning players get a shorter
+  // scene so the hatching controls sit higher. Decided once per visit so
+  // the layout never shifts under the cursor mid-play.
+  const [compact] = useState(population > 0);
+  const state = expanded ? "expanded" : compact ? "compact" : "";
   return (
     <div className={"world " + state} ref={holder}>
       <div className="worldContent">
@@ -163,13 +168,31 @@ export function Resources({ c }: { c: Colony }) {
 const groups = { Units: Bug, Structures: Boxes, Upgrades: ChevronsUp };
 type Group = keyof typeof groups;
 const verbs = { Units: "Hatch", Structures: "Build", Upgrades: "Upgrade" };
+function Tip({ lesson, dismiss }: { lesson: Lesson; dismiss: () => void }) {
+  return (
+    <p className="tip" role="note">
+      <Sparkles />
+      {lesson.text}
+      <button aria-label="Dismiss hint" onClick={dismiss}>
+        <X />
+      </button>
+    </p>
+  );
+}
 function UnitRow({
   item,
   c,
   order,
   act,
   busy,
-}: Controls & { item: Item; order: Order }) {
+  tip,
+  guided,
+}: Controls & {
+  item: Item;
+  order: Order;
+  tip?: React.ReactNode;
+  guided?: boolean;
+}) {
   const { id, group, name } = item;
   const { quantity, cost, canBuy } = quote(c, id, order);
   const rate = output(c, item);
@@ -190,10 +213,11 @@ function UnitRow({
             </>
           )}
         </p>
+        {tip}
       </div>
       {!maxed && <Cost cost={cost} c={c} wait={!canBuy} />}
       <button
-        className="primary"
+        className={"primary" + (guided && canBuy && !busy ? " guided" : "")}
         disabled={!canBuy || busy}
         aria-label={
           verbs[group] +
@@ -318,7 +342,11 @@ function Log({ c }: { c: Colony }) {
     </section>
   );
 }
-export function Workshop(props: Controls) {
+export function Workshop({
+  guide,
+  openEvolution,
+  ...props
+}: Controls & { guide?: Guide; openEvolution?: () => void }) {
   const { c } = props;
   const [group, select] = useState<Group>("Units");
   const [order, set] = useState<Order>(1);
@@ -338,10 +366,18 @@ export function Workshop(props: Controls) {
     group === "Units"
       ? visibleUnits(c)
       : catalog.filter((x) => x.group === group);
+  // Where the current hint points: a row in some tab, or another page.
+  const lesson = guide?.lesson;
+  const dismiss = () => lesson && guide?.complete(lesson.id);
+  const goal = lesson && catalog.find((x) => x.id === lesson.target);
+  const home: Group | undefined =
+    lesson?.target === "quantity" ? "Units" : goal?.group;
+  const away = lesson && home !== group;
+  const tipRow = lesson?.target === "quantity" ? "drone" : lesson?.target;
   return (
     <div className="layout">
       <div>
-        <NextGoal c={c} focus={focus} />
+        {!lesson && <NextGoal c={c} focus={focus} />}
         <section className="panel workshop">
           <div className="toolbar">
             <div className="tabs">
@@ -355,17 +391,28 @@ export function Workshop(props: Controls) {
                   >
                     <Icon />
                     {key}
+                    {away && home === key && (
+                      <span className="dot" aria-label="Has a hint" />
+                    )}
                   </button>
                 );
               })}
             </div>
             {group === "Units" && (
-              <div className="quantity" aria-label="Hatch quantity">
+              <div
+                className={
+                  "quantity" + (lesson?.target === "quantity" ? " guided" : "")
+                }
+                aria-label="Hatch quantity"
+              >
                 {([1, 10, 100, "max"] as const).map((n) => (
                   <button
                     key={n}
                     aria-pressed={order === n}
-                    onClick={() => set(n)}
+                    onClick={() => {
+                      set(n);
+                      if (n !== 1) guide?.complete("bulk");
+                    }}
                   >
                     {n === "max" ? "Max" : "×" + n}
                   </button>
@@ -373,6 +420,22 @@ export function Workshop(props: Controls) {
               </div>
             )}
           </div>
+          {lesson && away && (
+            <div className="guideStrip">
+              <button
+                onClick={() =>
+                  goal ? focus(goal) : home ? select(home) : openEvolution?.()
+                }
+              >
+                <Sparkles />
+                <span>{lesson.text}</span> <b>Open {home ?? lesson.target}</b>
+                <ChevronRight />
+              </button>
+              <button aria-label="Dismiss hint" onClick={dismiss}>
+                <X />
+              </button>
+            </div>
+          )}
           {items.map((item) => (
             <div
               id={item.id}
@@ -383,6 +446,14 @@ export function Workshop(props: Controls) {
                 {...props}
                 item={item}
                 order={group === "Units" ? order : 1}
+                tip={
+                  lesson &&
+                  !away &&
+                  tipRow === item.id && (
+                    <Tip lesson={lesson} dismiss={dismiss} />
+                  )
+                }
+                guided={!away && lesson?.target === item.id}
               />
             </div>
           ))}
@@ -425,6 +496,9 @@ export function duration(seconds: number) {
 }
 function Wait({ c, cost }: { c: Colony; cost: Colony["stock"] }) {
   const { seconds, missing, amount = 0 } = eta(c, cost);
+  // Biomass income starts with the first drone, so saying it is missing
+  // only adds noise to a new colony.
+  if (missing === "meat") return null;
   return (
     <span className="eta">
       <Clock3 />

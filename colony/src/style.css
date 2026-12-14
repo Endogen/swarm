@@ -564,6 +564,93 @@ h3 span {
 .still .ticker {
   transition: none;
 }
+/* Beginner hints: one short line where the player acts. */
+.tip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--mint);
+}
+.tip svg,
+.guideStrip svg {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
+.tip button,
+.guideStrip button + button {
+  padding: 5px;
+  border-radius: 6px;
+  color: var(--mute);
+}
+.tip button svg,
+.guideStrip button + button svg {
+  width: 13px;
+  height: 13px;
+}
+.guided:not(:disabled),
+.quantity.guided {
+  box-shadow:
+    0 0 0 2px #63f2cc8c,
+    0 0 18px #63f2cc33;
+  animation: beckon 1.8s ease-in-out 3;
+}
+@keyframes beckon {
+  50% {
+    box-shadow:
+      0 0 0 4px #63f2cc40,
+      0 0 22px #63f2cc4d;
+  }
+}
+.still .guided,
+.still .quantity.guided {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .guided,
+  .quantity.guided {
+    animation: none;
+  }
+}
+.dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--mint);
+  box-shadow: 0 0 8px var(--mint);
+}
+.workshop > .guideStrip {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 14px;
+  margin-bottom: 2px;
+  padding: 4px 6px 4px 4px;
+  border: 1px solid #285c51;
+  border-radius: 10px;
+  background: #102824;
+}
+.guideStrip button:first-child {
+  flex: 1;
+  justify-content: flex-start;
+  gap: 9px;
+  padding: 8px 10px;
+  min-width: 0;
+  text-align: left;
+  font-weight: 500;
+  color: var(--mint);
+}
+.guideStrip span {
+  color: var(--text);
+}
+.guideStrip b {
+  margin-left: auto;
+  white-space: nowrap;
+  font-weight: 600;
+}
 .nextGoal {
   display: none;
   width: 100%;
@@ -1361,6 +1448,13 @@ tbody tr:hover,
   }
 }
 @media (max-width: 450px) {
+  /* The whole hint line opens its tab; the chevron says so on phones. */
+  .guideStrip b {
+    display: none;
+  }
+  .guideStrip span {
+    flex: 1;
+  }
   .world {
     height: 192px;
     background-position: 70% 50%;

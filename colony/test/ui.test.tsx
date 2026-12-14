@@ -173,3 +173,96 @@ it("still supports play when WebGL is unavailable and reports a stale action", a
   expect(screen.getByRole("heading", { name: "Drone 0" })).toBeTruthy();
   get.mockRestore();
 });
+function serveColony(initial: ReturnType<typeof start>) {
+  let colony = initial;
+  vi.stubGlobal("matchMedia", () => ({ matches: true }));
+  vi.stubGlobal("fetch", async (path: string, init: RequestInit) => {
+    if (path === "/api/action") {
+      const action = JSON.parse(String(init.body));
+      if (action.type === "buy") colony = buy(colony, action.id, action.order);
+    }
+    return Response.json({ id: "a", name: "Orion", colony, version: 0 });
+  });
+}
+const hint = () => screen.queryByRole("note")?.textContent ?? "";
+it("guides a new player one hint at a time and can be switched off", async () => {
+  serveColony(start(0));
+  render(<App />);
+  await screen.findByText("Vesper Prime");
+  expect(hint()).toContain("Drones gather biomass");
+  expect(
+    screen.getByRole("button", { name: "Hatch 1 Drone" }).className,
+  ).toContain("guided");
+  expect(screen.getAllByRole("note")).toHaveLength(1);
+  press("Hatch 1 Drone");
+  await waitFor(() => expect(hint()).toContain("in bulk"));
+  expect(screen.getByLabelText("Hatch quantity").className).toContain("guided");
+  press("×10");
+  await waitFor(() => expect(hint()).toContain("Queens hatch drones"));
+  // The queen is unaffordable, so its button is not highlighted yet.
+  expect(
+    screen.getByRole("button", { name: /Hatch \d+ Queens?/ }).className,
+  ).not.toContain("guided");
+  press("Dismiss hint");
+  await waitFor(() => expect(hint()).toContain("Swarmlings"));
+  press("Settings");
+  const toggle = screen.getByLabelText("Beginner hints");
+  expect((toggle as HTMLInputElement).checked).toBe(true);
+  fireEvent.click(toggle);
+  expect(screen.queryByRole("note")).toBeNull();
+  expect(JSON.parse(localStorage.getItem("guide")!).off).toBe(true);
+  // Turning hints back on replays them from the first unfinished step.
+  fireEvent.click(toggle);
+  await waitFor(() => expect(hint()).toContain("in bulk"));
+});
+it("points to hints on other tabs and pages", async () => {
+  const { lessons } = await import("../src/guide.ts");
+  const complete = vi.fn(),
+    openEvolution = vi.fn();
+  const guide = (id: string) => ({
+    lesson: lessons.find((l) => l.id === id),
+    enabled: true,
+    complete,
+    toggle: vi.fn(),
+  });
+  const c = start(0);
+  c.stock.meat = 300;
+  const view = render(
+    <Workshop
+      c={c}
+      act={vi.fn()}
+      busy={false}
+      guide={guide("hatchery")}
+      openEvolution={openEvolution}
+    />,
+  );
+  expect(screen.queryByText("Next goal")).toBeNull();
+  expect(screen.getByLabelText("Has a hint")).toBeTruthy();
+  press("Hatcheries grow more larvae. Open Structures");
+  expect(hint()).toContain("Hatcheries grow more larvae");
+  expect(
+    screen.getByRole("button", { name: "Build 1 Hatchery" }).className,
+  ).toContain("guided");
+  press("Dismiss hint");
+  expect(complete).toHaveBeenCalledWith("hatchery");
+  view.rerender(
+    <Workshop
+      c={c}
+      act={vi.fn()}
+      busy={false}
+      guide={guide("evolution")}
+      openEvolution={openEvolution}
+    />,
+  );
+  press("Energy lets you ascend. Open Evolution");
+  expect(openEvolution).toHaveBeenCalled();
+});
+it("stays quiet for players who already ascended", async () => {
+  serveColony({ ...start(0), ascensions: 1 });
+  render(<App />);
+  await screen.findByText("Vesper Prime");
+  await waitFor(() =>
+    expect(JSON.parse(localStorage.getItem("guide")!).done).toHaveLength(8),
+  );
+  expect(screen.queryByRole("note")).toBeNull();
+});
