@@ -479,3 +479,55 @@ it.each(["changed", "expired"])(
     expect(session.mock.calls[1][1].method).toBe("GET");
   },
 );
+it("takes the nest goal to its cost even before the first queen", () => {
+  const c = start(0);
+  Object.assign(c.stock, {
+    drone: 12,
+    swarmling: 1,
+    hatchery: 1,
+    metabolism: 1,
+    nexus: 1,
+    expansion: 1,
+  });
+  render(<Workshop c={c} act={vi.fn()} busy={false} />);
+  press("Structures");
+  fireEvent.click(screen.getByText("Hatch a nest"));
+  expect(screen.queryByRole("heading", { name: "Nest 0" })).toBeTruthy();
+});
+it("respects disabled animations when scrolling to a goal", async () => {
+  serveColony(start(0));
+  const scroll = vi.fn();
+  const original = HTMLElement.prototype.scrollIntoView;
+  HTMLElement.prototype.scrollIntoView = scroll;
+  try {
+    render(<App />);
+    await screen.findByText("Vesper Prime");
+    fireEvent.click(
+      screen.getByText("Claim new territory", {
+        exact: false,
+        selector: ".goals button > span:first-child",
+      }),
+    );
+    await waitFor(() => expect(scroll).toHaveBeenCalled());
+    expect(scroll.mock.calls[0][0].behavior).not.toBe("smooth");
+  } finally {
+    HTMLElement.prototype.scrollIntoView = original;
+  }
+});
+it("invalidates a pending ascension confirmation when another tab ascends", async () => {
+  vi.stubGlobal("matchMedia", () => ({ matches: true }));
+  const c = start(0);
+  c.stock.energy = 1000;
+  let player = { id: "a", name: "Orion", colony: c, version: 0 };
+  vi.stubGlobal("fetch", async () => Response.json(player));
+  render(<App />);
+  await screen.findByText("Vesper Prime");
+  press("Evolution");
+  press("Ascend");
+  expect(screen.getByRole("dialog")).toBeTruthy();
+  player = { ...player, colony: { ...start(0), ascensions: 1 }, version: 1 };
+  await act(async () => {
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  expect(screen.queryByRole("dialog")).toBeNull();
+});

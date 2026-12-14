@@ -108,6 +108,7 @@ function Evolution({ c, act, busy }: Controls) {
           </p>
           <button
             className="primary"
+            disabled={!ready || busy}
             onClick={() => {
               act({ type: "ascend" });
               set(false);
@@ -263,12 +264,13 @@ function Content({
           />
           <Workshop
             {...controls}
+            motion={motion}
             guide={guide}
             openEvolution={() => go("Evolution")}
           />
         </>
       )}
-      {page === "Evolution" && <Evolution {...controls} />}
+      {page === "Evolution" && <Evolution key={c.ascensions} {...controls} />}
       {page === "Leaderboard" && <Board id={me.id} />}
     </>
   );

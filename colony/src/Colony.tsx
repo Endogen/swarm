@@ -235,10 +235,16 @@ function UnitRow({
   );
 }
 function visibleUnits(c: Colony) {
+  const targets = remainingGoals(c)
+    .slice(0, 3)
+    .map(([id]): string => id);
   const show = (chain: Item[], minimum: number) =>
     chain.filter(
       (unit, i) =>
-        i < minimum || c.stock[chain[i - 1].id] > 0 || c.stock[unit.id] > 0,
+        i < minimum ||
+        targets.includes(unit.id) ||
+        c.stock[chain[i - 1].id] > 0 ||
+        c.stock[unit.id] > 0,
     );
   return [...show(workers, 2), ...show(scouts, 2)];
 }
@@ -253,8 +259,11 @@ const goals = [
   ["nest", 1],
   ["synapse", 1],
 ] as const;
+function remainingGoals(c: Colony) {
+  return goals.filter(([id, n]) => c.stock[id] < n);
+}
 function Goals({ c, focus }: { c: Colony; focus: (item: Item) => void }) {
-  const left = goals.filter(([id, n]) => c.stock[id] < n);
+  const left = remainingGoals(c);
   return (
     <section className="panel goals">
       <h2>
@@ -292,7 +301,7 @@ function Goals({ c, focus }: { c: Colony; focus: (item: Item) => void }) {
 }
 // Where the goals panel stacks below the units, the next goal stays on top.
 function NextGoal({ c, focus }: { c: Colony; focus: (item: Item) => void }) {
-  const next = goals.find(([id, n]) => c.stock[id] < n);
+  const [next] = remainingGoals(c);
   if (!next) return null;
   const [id, target] = next;
   const item = catalog.find((x) => x.id === id)!;
@@ -344,8 +353,9 @@ function Log({ c }: { c: Colony }) {
 export function Workshop({
   guide,
   openEvolution,
+  motion = true,
   ...props
-}: Controls & { guide?: Guide; openEvolution?: () => void }) {
+}: Controls & { guide?: Guide; motion?: boolean; openEvolution?: () => void }) {
   const { c } = props;
   const [group, select] = useState<Group>("Units");
   const [order, set] = useState<Order>(1);
@@ -357,7 +367,10 @@ export function Workshop({
     requestAnimationFrame(() =>
       document
         .getElementById(item.id)
-        ?.scrollIntoView({ block: "center", behavior: "smooth" }),
+        ?.scrollIntoView({
+          block: "center",
+          behavior: motion ? "smooth" : "instant",
+        }),
     );
     setTimeout(() => mark(""), 1600);
   }
