@@ -53,36 +53,50 @@ const styles = {
     ],
   },
 };
-let style = styles.en;
+function numberFormats(lang: keyof typeof styles) {
+  const { tag, short } = styles[lang];
+  const decimal = (places: number) =>
+    new Intl.NumberFormat(tag, {
+      maximumFractionDigits: places,
+      roundingMode: "trunc",
+    });
+  const scientific = new Intl.NumberFormat(tag, {
+    notation: "scientific",
+    maximumSignificantDigits: 3,
+    roundingMode: "trunc",
+  });
+  return {
+    short,
+    decimal,
+    scientific,
+    common: [decimal(0), decimal(1), decimal(2)],
+  };
+}
+let style = numberFormats("en");
 export function setNumberLocale(lang: keyof typeof styles) {
-  style = styles[lang];
+  style = numberFormats(lang);
 }
 export function format(n: number, places = 0) {
-  if (n >= 1e21) {
-    const text = n
-      .toExponential(2)
-      .replace(/\.?0+e\+/, "e")
-      .replace("e+", "e");
-    return style === styles.en ? text : text.replace(".", ",");
-  }
   if (n < 10000)
-    return (Math.floor(n * 10 ** places) / 10 ** places).toLocaleString(
-      style.tag,
-    );
-  const power = Math.floor(Math.log10(n) / 3);
-  const value = Math.floor((n / 1000 ** power) * 100) / 100;
-  return value.toLocaleString(style.tag) + style.short[power];
+    return (style.common[places] ?? style.decimal(places)).format(n);
+  return compact(n, false);
 }
-// At most three significant digits, for buttons and other tight spots.
+// log10 rounds the last few numbers below a power of ten up to the
+// next exponent. Count decimal digits before choosing the suffix.
+function compact(n: number, tight: boolean) {
+  if (n >= 1e21) return style.scientific.format(n).replace("E", "e");
+  const digits = String(Math.trunc(n));
+  const power = Math.floor((digits.length - 1) / 3);
+  const point = digits.length - 3 * power;
+  const places = tight ? 3 - point : 2;
+  const scaled = Number(
+    digits.slice(0, point) + "." + digits.slice(point, point + places),
+  );
+  return style.common[places].format(scaled) + style.short[power];
+}
 export function short(n: number) {
-  if (n < 10000 || n >= 1e21) return format(n);
-  const power = Math.floor(Math.log10(n) / 3);
-  const scaled = n / 1000 ** power;
-  const places = scaled < 10 ? 2 : scaled < 100 ? 1 : 0;
-  const value = Math.floor(scaled * 10 ** places) / 10 ** places;
-  return value.toLocaleString(style.tag) + style.short[power];
+  return n < 10000 ? format(n) : compact(n, true);
 }
-// Compact figures for tables: decimals only where small values matter.
 export function brief(n: number) {
   return format(n, n < 10 ? 2 : 0);
 }

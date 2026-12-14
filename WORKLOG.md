@@ -12,3 +12,8 @@
 - Verified 12 Node tests and five UI tests, a production build, zero npm audit findings in the ranked package, no dryer candidates, a peak crapper score of 9.2 and 64/64 killed mutations in the economy model. Reviewed the Git diff and confirmed the fork owner, parent and remote before publishing.
 - Published to Endogen/swarm and matched the remote commit to the local branch. Rebuilt Docker with the final code and confirmed that a fourth session saw the previous players in order. Added a manual CI trigger because no run appeared on the initial fork push.
 - GitHub Actions passed the clean installation, tests, production build and Docker build. Updated checkout and setup-node after the runner flagged their older runtime. Removed the temporary Compose project and its isolated test volume. Left the local preview running.
+
+## Verified bug review · 2026-12-14
+
+- Fetched the fork and confirmed a clean checkout at e36c20c. Reviewed ranked gameplay, server, UI, hints, translations and tests. The original 25 tests passed.
+- Reproduced undercounted decimals, missing suffixes and rounded-up scientific values in the formatter. Added failing tests before changing magnitude selection and decimal truncation. All four rank tests and the type check passed.

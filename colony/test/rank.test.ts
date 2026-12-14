@@ -21,3 +21,19 @@ test("abbreviate large stocks without rounding affordability up", () => {
   assert.equal(short(1_419_234), "1.41M");
   assert.equal(short(9_999), "9,999");
 });
+
+test("truncate decimal counts without losing an exact last digit", () => {
+  assert.equal(format(1.15, 2), "1.15");
+  assert.equal(format(0.29, 2), "0.29");
+  assert.equal(format(1.15999, 2), "1.15");
+  assert.equal(format(1150000), "1.15M");
+  assert.equal(short(1150000), "1.15M");
+});
+test("select suffixes using the actual magnitude and never round up scientific amounts", () => {
+  assert.equal(format(999999999999999), "999.99T");
+  assert.equal(short(999999999999999900000), "999Qi");
+  assert.equal(format(999999999999999900000), "999.99Qi");
+  assert.equal(format(1.999e21), "1.99e21");
+  assert.equal(short(9.9999e42), "9.99e42");
+  assert.equal(format(1.01e22), "1.01e22");
+});
