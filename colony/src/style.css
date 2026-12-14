@@ -264,6 +264,16 @@ main {
 .world.expanded {
   height: clamp(340px, 31vw, 450px);
 }
+.world.compact {
+  height: clamp(168px, 13vw, 196px);
+}
+.world.compact h1 {
+  font-size: 34px;
+  margin: 6px 0 14px;
+}
+.world.compact .summary strong {
+  font-size: 22px;
+}
 .world canvas,
 .world:after {
   position: absolute;
@@ -505,6 +515,108 @@ h3 span {
 }
 .cost span.short {
   color: #acb6c6;
+}
+.cost .eta {
+  font-size: 12px;
+  color: var(--mute);
+}
+.cost .eta svg {
+  width: 14px;
+  height: 14px;
+  margin-inline: 2px;
+}
+.ticker {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 20;
+  background: #0b0f16eb;
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--rule);
+  transform: translateY(-105%);
+  transition: transform 0.25s ease-out;
+}
+.ticker.pinned {
+  transform: none;
+}
+.ticker .wrap {
+  display: flex;
+  justify-content: space-around;
+  gap: 16px;
+  height: 50px;
+  align-items: center;
+}
+.ticker span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  white-space: nowrap;
+}
+.ticker .art {
+  font-size: 24px;
+}
+.ticker b {
+  font-variant-numeric: tabular-nums;
+}
+.ticker small {
+  font-size: 12px;
+  color: var(--mint);
+}
+.still .ticker {
+  transition: none;
+}
+.nextGoal {
+  display: none;
+  width: 100%;
+  gap: 12px;
+  padding: 13px 16px;
+  margin-bottom: 14px;
+  border: 1px solid #285c51;
+  border-radius: 12px;
+  background: #102824;
+  text-align: left;
+}
+.nextGoal > svg {
+  color: var(--mint);
+  flex-shrink: 0;
+}
+.nextGoal span {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+}
+.nextGoal small {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--mint);
+}
+.nextGoal b {
+  font-variant-numeric: tabular-nums;
+}
+.rename > div {
+  display: flex;
+  gap: 10px;
+  margin-top: 9px;
+}
+.rename input[name] {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+.rename .primary {
+  margin: 0;
+  width: auto;
+  min-width: 0;
+  padding: 12px 18px;
+}
+.preferences {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--mute);
+  margin-bottom: 4px;
 }
 .primary {
   border-radius: 9px;
@@ -788,6 +900,30 @@ tbody tr:hover,
 .comparison progress {
   margin-top: 7px;
 }
+.comparison b > span {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+.comparison small {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--mute);
+}
+.comparison + .note {
+  margin: 14px 0 0;
+  font-size: 12px;
+  color: var(--mute);
+}
+/* Column headers sort the table on wide screens; phones use the menu. */
+@media (min-width: 761px) {
+  .tools select {
+    display: none;
+  }
+  .tools label {
+    width: min(320px, 100%);
+  }
+}
 .comparison b:not(.win) progress::-webkit-progress-value {
   background: #919bba;
 }
@@ -907,6 +1043,9 @@ tbody tr:hover,
 @media (max-width: 960px) {
   .layout {
     grid-template-columns: 1fr;
+  }
+  .nextGoal {
+    display: flex;
   }
   aside {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1181,6 +1320,21 @@ tbody tr:hover,
   .tools select {
     padding-inline: 6px;
   }
+  /* Rank, player and the selected metric fit a phone without scrolling. */
+  th:nth-child(n + 4),
+  td:nth-child(n + 4) {
+    display: none;
+  }
+  th,
+  td {
+    padding: 15px 10px;
+  }
+  td:nth-child(2) {
+    max-width: 0;
+    width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
   .evolution .panel {
     padding: 20px;
     gap: 14px;
@@ -1210,6 +1364,22 @@ tbody tr:hover,
   .world {
     height: 192px;
     background-position: 70% 50%;
+  }
+  .world.compact {
+    height: 150px;
+  }
+  .world.compact h1 {
+    font-size: 28px;
+  }
+  .ticker .wrap {
+    gap: 8px;
+    justify-content: space-between;
+  }
+  .ticker small {
+    display: none;
+  }
+  .ticker .art {
+    font-size: 20px;
   }
   .world h1 {
     font-size: 32px;

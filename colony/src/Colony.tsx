@@ -54,8 +54,11 @@ export function World({
     count.current = population;
   }, [population]);
   useFlight(motion, holder, count);
+  // New players see the full homeworld; once the swarm exists the scene
+  // shrinks so the hatching controls sit higher on the page.
+  const state = expanded ? "expanded" : population > 0 ? "compact" : "";
   return (
-    <div className={"world " + (expanded ? "expanded" : "")} ref={holder}>
+    <div className={"world " + state} ref={holder}>
       <div className="worldContent">
         <div className="eyebrow">
           <Orbit size={16} />
@@ -90,6 +93,54 @@ export function World({
     </div>
   );
 }
+export function Overview({
+  c,
+  motion,
+  population,
+  rank,
+  showBoard,
+}: {
+  c: Colony;
+  motion: boolean;
+  population: number;
+  rank: number;
+  showBoard: () => void;
+}) {
+  const ref = useRef<HTMLElement>(null);
+  const [pinned, pin] = useState(false);
+  useEffect(() => {
+    const target = ref.current?.querySelector(".resources");
+    if (!target || typeof IntersectionObserver === "undefined") return;
+    const watch = new IntersectionObserver(([entry]) =>
+      pin(!entry.isIntersecting && entry.boundingClientRect.top < 0),
+    );
+    watch.observe(target);
+    return () => watch.disconnect();
+  }, []);
+  const rates = production(c);
+  return (
+    <>
+      <section className="panel overview" ref={ref}>
+        <World {...{ motion, population, rank, showBoard }} />
+        <Resources c={c} />
+      </section>
+      {/* A compact copy of the resources stays in view while scrolling. */}
+      <div className={"ticker" + (pinned ? " pinned" : "")} aria-hidden="true">
+        <div className="wrap">
+          {resources.map((id) => (
+            <span key={id}>
+              <Art id={id} />
+              <b>{format(c.stock[id], decimals(id))}</b>
+              <small>+{format(rates[id], 2)}/s</small>
+            </span>
+          ))}
+        </div>
+      </div>
+    </>
+  );
+}
+const decimals = (id: string) =>
+  id === "territory" || id === "energy" ? 2 : 0;
 export function Resources({ c }: { c: Colony }) {
   const rates = production(c);
   return (
@@ -100,12 +151,7 @@ export function Resources({ c }: { c: Colony }) {
           <div>
             <span>{names[id]}</span>
             <div className="amount">
-              <strong>
-                {format(
-                  c.stock[id],
-                  id === "territory" || id === "energy" ? 2 : 0,
-                )}
-              </strong>
+              <strong>{format(c.stock[id], decimals(id))}</strong>
               <small>+{format(rates[id], 2)}/s</small>
             </div>
           </div>
@@ -145,7 +191,7 @@ function UnitRow({
           )}
         </p>
       </div>
-      {!maxed && <Cost cost={cost} c={c} />}
+      {!maxed && <Cost cost={cost} c={c} wait={!canBuy} />}
       <button
         className="primary"
         disabled={!canBuy || busy}
@@ -221,6 +267,26 @@ function Goals({ c, focus }: { c: Colony; focus: (item: Item) => void }) {
     </section>
   );
 }
+// Where the goals panel stacks below the units, the next goal stays on top.
+function NextGoal({ c, focus }: { c: Colony; focus: (item: Item) => void }) {
+  const next = goals.find(([id, n]) => c.stock[id] < n);
+  if (!next) return null;
+  const [id, target, label] = next;
+  const item = catalog.find((x) => x.id === id)!;
+  return (
+    <button className="nextGoal" onClick={() => focus(item)}>
+      <Target />
+      <span>
+        <small>Next goal</small>
+        {label}
+      </span>
+      <b>
+        {format(c.stock[id])} / {target}
+      </b>
+      <ChevronRight />
+    </button>
+  );
+}
 function Log({ c }: { c: Colony }) {
   const [open, toggle] = useState(false);
   return (
@@ -275,6 +341,7 @@ export function Workshop(props: Controls) {
   return (
     <div className="layout">
       <div>
+        <NextGoal c={c} focus={focus} />
         <section className="panel workshop">
           <div className="toolbar">
             <div className="tabs">
@@ -335,7 +402,52 @@ export function Workshop(props: Controls) {
   );
 }
 
-function Cost({ cost, c }: { cost: Colony["stock"]; c: Colony }) {
+// Seconds until every cost is covered at current production, or the first
+// resource that is not being produced at all. Higher worker tiers speed
+// biomass up over time, so this is an upper bound.
+export function eta(c: Colony, cost: Colony["stock"]) {
+  const rates = production(c);
+  let seconds = 0;
+  for (const [key, n] of Object.entries(cost)) {
+    const missing = n - c.stock[key];
+    if (missing <= 0) continue;
+    if (!(rates[key] > 0)) return { missing: key, amount: missing };
+    seconds = Math.max(seconds, missing / rates[key]);
+  }
+  return { seconds };
+}
+export function duration(seconds: number) {
+  if (seconds < 60) return Math.max(1, Math.ceil(seconds)) + "s";
+  if (seconds < 3600) return Math.round(seconds / 60) + "m";
+  if (seconds < 86400) return Math.round(seconds / 3600) + "h";
+  if (seconds < 365 * 86400) return Math.round(seconds / 86400) + "d";
+  return "over a year";
+}
+function Wait({ c, cost }: { c: Colony; cost: Colony["stock"] }) {
+  const { seconds, missing, amount = 0 } = eta(c, cost);
+  return (
+    <span className="eta">
+      <Clock3 />
+      {!missing
+        ? "Ready in ~" + duration(seconds ?? 0)
+        : resources.includes(missing)
+          ? "No " + unitName(missing, 2) + " income yet"
+          : "Needs " +
+            format(Math.ceil(amount)) +
+            " more " +
+            unitName(missing, Math.ceil(amount))}
+    </span>
+  );
+}
+function Cost({
+  cost,
+  c,
+  wait,
+}: {
+  cost: Colony["stock"];
+  c: Colony;
+  wait: boolean;
+}) {
   return (
     <div className="cost" aria-label="Cost">
       {Object.entries(cost).map(([k, n]) => (
@@ -347,6 +459,7 @@ function Cost({ cost, c }: { cost: Colony["stock"]; c: Colony }) {
             : names[k] + (n > 1 && !resources.includes(k) ? "s" : "")}
         </span>
       ))}
+      {wait && <Wait c={c} cost={cost} />}
     </div>
   );
 }

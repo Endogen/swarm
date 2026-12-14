@@ -9,7 +9,7 @@ import {
   GitCompareArrows,
 } from "lucide-react";
 import { catalog, names, resources } from "../game/catalog.ts";
-import { format, metrics, type Metric } from "../game/rank.ts";
+import { brief, format, metrics, type Metric } from "../game/rank.ts";
 import type { BoardPage, BoardRow, Standing, Stats } from "../game/protocol.ts";
 import { Art, Modal } from "./common.tsx";
 import { request } from "./session.ts";
@@ -81,18 +81,31 @@ function Comparison({
         {stats.map(({ name, a, b }) => (
           <div key={name}>
             <span>{name}</span>
-            <b className={a > b ? "win" : ""}>
-              {format(a, 2)}
-              <progress value={a} max={Math.max(1, a, b)} />
-            </b>
-            <b className={b > a ? "win" : ""}>
-              {format(b, 2)}
-              <progress value={b} max={Math.max(1, a, b)} />
-            </b>
+            <Measure value={a} other={b} />
+            <Measure value={b} other={a} />
           </div>
         ))}
       </div>
+      <p className="note">
+        Bars use a logarithmic scale so colonies of very different sizes stay
+        comparable.
+      </p>
     </Modal>
+  );
+}
+// Logarithmic bars keep both values visible when they differ by orders of
+// magnitude, and the leader shows how many times larger its value is.
+function Measure({ value, other }: { value: number; other: number }) {
+  const scale = Math.log10(1 + Math.max(1, value, other));
+  const ratio = other > 0 ? value / other : 0;
+  return (
+    <b className={value > other ? "win" : ""}>
+      <span>
+        {brief(value)}
+        {ratio >= 1.1 && <small>×{brief(ratio)}</small>}
+      </span>
+      <progress value={Math.log10(1 + value)} max={scale} />
+    </b>
   );
 }
 export function Board({ id }: { id: string }) {
@@ -131,7 +144,7 @@ export function Board({ id }: { id: string }) {
           <ChartNoAxesColumn />
           Gap to first
           <strong>
-            {you && leader ? format(leader[sort] - you[sort], 2) : "–"}
+            {you && leader ? brief(leader[sort] - you[sort]) : "–"}
           </strong>
         </div>
       </div>
@@ -226,7 +239,7 @@ function Rows({
           </td>
           {columns.map((k) => (
             <td key={k} className={sort === k ? "win" : ""}>
-              {format(p[k], 2)}
+              {brief(p[k])}
             </td>
           ))}
         </tr>

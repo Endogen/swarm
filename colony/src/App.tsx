@@ -16,7 +16,7 @@ import {
 import "@fontsource-variable/inter";
 import "@fontsource-variable/space-grotesk";
 import { useSession } from "./session.ts";
-import { World, Workshop, Resources, type Controls } from "./Colony.tsx";
+import { Overview, Workshop, Resources, type Controls } from "./Colony.tsx";
 import { ascensionCost } from "../game/model.ts";
 import type { Standing, Action } from "../game/protocol.ts";
 import { size, format } from "../game/rank.ts";
@@ -245,15 +245,13 @@ function Content({
     <>
       {page === "Colony" && (
         <>
-          <section className="panel overview">
-            <World
-              population={size(me)}
-              motion={motion}
-              rank={rank}
-              showBoard={() => go("Leaderboard")}
-            />
-            <Resources c={c} />
-          </section>
+          <Overview
+            c={c}
+            population={size(me)}
+            motion={motion}
+            rank={rank}
+            showBoard={() => go("Leaderboard")}
+          />
           <Workshop {...controls} />
         </>
       )}
@@ -305,6 +303,7 @@ export function App() {
       {modal && (
         <Modal title="Colony settings" close={close}>
           <form
+            className="rename"
             onSubmit={(e) => {
               e.preventDefault();
               void act({
@@ -313,34 +312,40 @@ export function App() {
               });
             }}
           >
-            <label>
-              Player name
+            <label htmlFor="player-name">Player name</label>
+            <div>
               <input
+                id="player-name"
                 name="name"
                 required
                 minLength={2}
                 maxLength={20}
                 defaultValue={player.name}
               />
-            </label>
+              <button
+                type="submit"
+                className="primary"
+                disabled={controls.busy}
+              >
+                Save name
+              </button>
+            </div>
+            {error && <p role="alert">{error}</p>}
             <p>
               Your name and colony stats are visible to everyone on this server.
               Your save is linked to this browser’s cookie. Clearing it loses
               access.
             </p>
-            <label className="setting">
-              Sound effects
-              <input type="checkbox" checked={audio} onChange={toggleAudio} />
-            </label>
-            <label className="setting">
-              Animations
-              <input type="checkbox" checked={motion} onChange={toggleMotion} />
-            </label>
-            {error && <p role="alert">{error}</p>}
-            <button type="submit" className="primary" disabled={controls.busy}>
-              Save name
-            </button>
           </form>
+          <h3 className="preferences">Preferences · apply immediately</h3>
+          <label className="setting">
+            Sound effects
+            <input type="checkbox" checked={audio} onChange={toggleAudio} />
+          </label>
+          <label className="setting">
+            Animations
+            <input type="checkbox" checked={motion} onChange={toggleMotion} />
+          </label>
         </Modal>
       )}
     </div>

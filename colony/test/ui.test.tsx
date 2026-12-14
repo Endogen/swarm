@@ -76,7 +76,11 @@ it("previews batch costs, upgrades and structures", () => {
   const action = vi.fn();
   const c = start(0);
   c.stock.meat = 1500;
+  c.stock.drone = 10;
   render(<Workshop c={c} act={action} busy={false} />);
+  expect(screen.getByText("Needs 90 more drones")).toBeTruthy();
+  expect(screen.getByText("Ready in ~9h")).toBeTruthy();
+  expect(screen.getByText("Next goal")).toBeTruthy();
   press("×10");
   press("Hatch 10 Drones");
   expect(action).toHaveBeenCalledWith({ type: "buy", id: "drone", order: 10 });

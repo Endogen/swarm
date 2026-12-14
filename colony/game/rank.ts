@@ -49,3 +49,7 @@ export function format(n: number, places = 0) {
   const power = Math.floor(Math.log10(n) / 3);
   return Math.floor((n / 1000 ** power) * 100) / 100 + short[power];
 }
+// Compact figures for tables: decimals only where small values matter.
+export function brief(n: number) {
+  return format(n, n < 10 ? 2 : 0);
+}
