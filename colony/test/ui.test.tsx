@@ -16,11 +16,14 @@ import { App } from "../src/App.tsx";
 import { Board } from "../src/Board.tsx";
 import { Workshop } from "../src/Colony.tsx";
 import { buy, start } from "../game/model.ts";
-import { rank, stats, type Metric } from "../game/rank.ts";
+import { rank, stats, format, short, type Metric } from "../game/rank.ts";
+import { detectLanguage, setLanguage } from "../src/i18n.ts";
 import type { Standing } from "../game/protocol.ts";
 afterEach(() => {
   cleanup();
+  setLanguage("en");
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
   localStorage.clear();
 });
 const press = (name: string) =>
@@ -60,7 +63,7 @@ it("compares server players, searches without renumbering and changes rankings",
   );
   press("Lyra");
   const detail = within(await screen.findByRole("dialog"));
-  expect(await detail.findByText("Drone")).toBeTruthy();
+  expect(await detail.findByText("Drones")).toBeTruthy();
   expect(detail.getAllByText("2").length).toBeGreaterThan(0);
   press("Close");
   const search = screen.getByLabelText("Find a player");
@@ -265,4 +268,47 @@ it("stays quiet for players who already ascended", async () => {
     expect(JSON.parse(localStorage.getItem("guide")!).done).toHaveLength(8),
   );
   expect(screen.queryByRole("note")).toBeNull();
+});
+
+const browserLanguages = (...tags: string[]) =>
+  vi.spyOn(navigator, "languages", "get").mockReturnValue(tags);
+it("picks the first supported browser language unless the player chose one", () => {
+  browserLanguages("de-AT", "en");
+  expect(detectLanguage()).toBe("de");
+  browserLanguages("fr-FR", "de");
+  expect(detectLanguage()).toBe("de");
+  browserLanguages("fr-FR", "es");
+  expect(detectLanguage()).toBe("en");
+  localStorage.setItem("language", "en");
+  browserLanguages("de-DE");
+  expect(detectLanguage()).toBe("en");
+  vi.restoreAllMocks();
+});
+it("plays in German and remembers a switch to English", async () => {
+  browserLanguages("de-DE");
+  setLanguage(detectLanguage());
+  vi.restoreAllMocks();
+  serveColony(start(0));
+  render(<App />);
+  await screen.findByText("Vesper Prime");
+  expect(document.documentElement.lang).toBe("de");
+  expect(hint()).toContain("Drohnen ernten Biomasse");
+  expect(screen.getByRole("button", { name: /Kolonie/ })).toBeTruthy();
+  press("1 Drohne brüten");
+  await waitFor(() => expect(hint()).toContain("mehr brüten"));
+  expect(format(1234.5, 1)).toBe("1.234,5");
+  expect(format(2_345_678)).toBe("2,34\u00a0Mio.");
+  expect(short(141_923_456)).toBe("141\u00a0Mio.");
+  press("Einstellungen");
+  fireEvent.change(screen.getByLabelText("Sprache"), {
+    target: { value: "en" },
+  });
+  await waitFor(() => expect(hint()).toContain("in bulk"));
+  expect(screen.getByRole("button", { name: /Colony/ })).toBeTruthy();
+  expect(localStorage.getItem("language")).toBe("en");
+  expect(document.documentElement.lang).toBe("en");
+  expect(format(2_345_678)).toBe("2.34M");
+  // The saved choice outranks the browser on the next visit.
+  browserLanguages("de-DE");
+  expect(detectLanguage()).toBe("en");
 });

@@ -23,6 +23,7 @@ import type { Standing, Action } from "../game/protocol.ts";
 import { size, format } from "../game/rank.ts";
 import { Board } from "./Board.tsx";
 import { Art, Modal } from "./common.tsx";
+import { t, language, languages, setLanguage, type Lang } from "./i18n.ts";
 import "./style.css";
 
 let sound: AudioContext | undefined;
@@ -61,51 +62,49 @@ function Evolution({ c, act, busy }: Controls) {
   const ready = c.stock.energy >= ascensionCost && c.ascensions < 100;
   return (
     <div className="evolution">
-      <h1>Evolution</h1>
+      <h1>{t("page.Evolution")}</h1>
       <Resources c={c} />
       <section className="panel">
         <Art id="adaptation" />
         <div>
           <div className="eyebrow">
             <Orbit />
-            Ascension {c.ascensions}
+            {t("evolution.ascension", { n: c.ascensions })}
           </div>
-          <h2>Seed a new colony</h2>
-          <p>
-            Double production across your swarm forever. Ascending resets
-            resources, units, structures and upgrades. You keep your name,
-            lifetime biomass and ascension bonuses.
-          </p>
-          <strong>Current multiplier ×{format(2 ** c.ascensions)}</strong>
+          <h2>{t("evolution.title")}</h2>
+          <p>{t("evolution.body")}</p>
+          <strong>
+            {t("evolution.multiplier", { n: format(2 ** c.ascensions) })}
+          </strong>
           <progress value={c.stock.energy} max={ascensionCost} />
           <p>
-            {format(c.stock.energy, 2)} / {format(ascensionCost)} energy
+            {t("evolution.progress", {
+              have: format(c.stock.energy, 2),
+              need: format(ascensionCost),
+            })}
           </p>
           <button
             className="primary"
             disabled={!ready || busy}
             onClick={() => set(true)}
           >
-            {ready ? <ArrowUpRight /> : <Lock />} Ascend
+            {ready ? <ArrowUpRight /> : <Lock />} {t("evolution.ascend")}
           </button>
         </div>
       </section>
       <section className="panel">
         <Art id="nexus" />
         <div>
-          <h2>Generate energy</h2>
-          <p>
-            Hatch swarmlings to gain territory. Build a nexus in Structures for
-            1,000 biomass and 1 territory. Each nexus produces energy while you
-            play or are away.
-          </p>
+          <h2>{t("evolution.energyTitle")}</h2>
+          <p>{t("evolution.energyBody", { meat: format(1000) })}</p>
         </div>
       </section>
       {confirm && (
-        <Modal title="Ascend now?" close={() => set(false)}>
+        <Modal title={t("evolution.confirmTitle")} close={() => set(false)}>
           <p>
-            Your colony will reset immediately. Your production bonus will
-            increase to ×{format(2 ** (c.ascensions + 1))}.
+            {t("evolution.confirmBody", {
+              n: format(2 ** (c.ascensions + 1)),
+            })}
           </p>
           <button
             className="primary"
@@ -114,7 +113,7 @@ function Evolution({ c, act, busy }: Controls) {
               set(false);
             }}
           >
-            Reset and ascend
+            {t("evolution.confirm")}
           </button>
         </Modal>
       )}
@@ -155,9 +154,9 @@ function Header({
                 onClick={() => go(key)}
               >
                 <Icon />
-                {key}
+                {t(`page.${key}`)}
                 {hinted === key && page !== key && (
-                  <span className="dot" aria-label="Has a hint" />
+                  <span className="dot" aria-label={t("hint.badge")} />
                 )}
               </button>
             );
@@ -166,7 +165,7 @@ function Header({
         <div className="actions">
           <button
             className="icon"
-            aria-label="Sound"
+            aria-label={t("header.sound")}
             aria-pressed={audio}
             onClick={() => {
               if (!audio) chime();
@@ -177,14 +176,14 @@ function Header({
           </button>
           <button
             className="icon"
-            aria-label="Settings"
+            aria-label={t("header.settings")}
             onClick={() => open(true)}
           >
             <Settings2 />
           </button>
           <button
             className="profile"
-            aria-label="Edit profile"
+            aria-label={t("header.profile")}
             onClick={() => open(true)}
           >
             <Art id="drone" />
@@ -207,14 +206,10 @@ function Alerts({
 }) {
   return (
     <>
-      {offline && (
-        <div role="alert">
-          Disconnected. Purchases paused until the server reconnects.
-        </div>
-      )}
+      {offline && <div role="alert">{t("alert.offline")}</div>}
       {error && (
         <button role="alert" onClick={clear}>
-          {error} · Dismiss
+          {t("alert.dismiss", { error })}
         </button>
       )}
     </>
@@ -225,7 +220,13 @@ function Status({ offline, busy }: { offline: boolean; busy: boolean }) {
     <footer>
       <span>
         <Check />{" "}
-        {offline ? "Reconnecting" : busy ? "Saving…" : "Saved on server"}
+        {t(
+          offline
+            ? "status.reconnecting"
+            : busy
+              ? "status.saving"
+              : "status.saved",
+        )}
       </span>
       <a href="https://github.com/Endogen/swarm">Swarm Simulator · GPLv3</a>
     </footer>
@@ -290,6 +291,12 @@ export function App() {
     if (page === "Evolution") guide.complete("evolution");
   }, [page]);
   const [modal, open] = useState(false);
+  // Text is looked up when rendering, so switching only needs a re-render.
+  const [lang, setLang] = useState(language);
+  function changeLanguage(next: Lang) {
+    setLanguage(next, true);
+    setLang(next);
+  }
   const [audio, toggleAudio] = useSetting("audio", false);
   const [motion, toggleMotion] = useSetting(
     "motion",
@@ -304,7 +311,7 @@ export function App() {
     return (
       <div className="loading">
         <IconAlienFilled />
-        {offline ? "Server unavailable. Retrying…" : "Connecting to colony…"}
+        {t(offline ? "loading.offline" : "loading.connecting")}
       </div>
     );
   const me: Standing = { ...c, id: player.id, name: player.name };
@@ -321,7 +328,7 @@ export function App() {
         <Status offline={offline} busy={busy} />
       </main>
       {modal && (
-        <Modal title="Colony settings" close={close}>
+        <Modal title={t("settings.title")} close={close}>
           <form
             className="rename"
             onSubmit={(e) => {
@@ -332,7 +339,7 @@ export function App() {
               });
             }}
           >
-            <label htmlFor="player-name">Player name</label>
+            <label htmlFor="player-name">{t("settings.name")}</label>
             <div>
               <input
                 id="player-name"
@@ -347,27 +354,36 @@ export function App() {
                 className="primary"
                 disabled={controls.busy}
               >
-                Save name
+                {t("settings.save")}
               </button>
             </div>
             {error && <p role="alert">{error}</p>}
-            <p>
-              Your name and colony stats are visible to everyone on this server.
-              Your save is linked to this browser’s cookie. Clearing it loses
-              access.
-            </p>
+            <p>{t("settings.privacy")}</p>
           </form>
-          <h3 className="preferences">Preferences · apply immediately</h3>
+          <h3 className="preferences">{t("settings.preferences")}</h3>
           <label className="setting">
-            Sound effects
+            {t("settings.language")}
+            <select
+              value={lang}
+              onChange={(e) => changeLanguage(e.target.value as Lang)}
+            >
+              {(Object.keys(languages) as Lang[]).map((key) => (
+                <option key={key} value={key} lang={key}>
+                  {languages[key]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="setting">
+            {t("settings.sound")}
             <input type="checkbox" checked={audio} onChange={toggleAudio} />
           </label>
           <label className="setting">
-            Animations
+            {t("settings.motion")}
             <input type="checkbox" checked={motion} onChange={toggleMotion} />
           </label>
           <label className="setting">
-            Beginner hints
+            {t("settings.hints")}
             <input
               type="checkbox"
               checked={guide.enabled}

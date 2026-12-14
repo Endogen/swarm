@@ -8,11 +8,12 @@ import {
   UsersRound,
   GitCompareArrows,
 } from "lucide-react";
-import { catalog, names, resources } from "../game/catalog.ts";
+import { catalog, resources } from "../game/catalog.ts";
 import { brief, format, metrics, type Metric } from "../game/rank.ts";
 import type { BoardPage, BoardRow, Standing, Stats } from "../game/protocol.ts";
 import { Art, Modal } from "./common.tsx";
 import { request } from "./session.ts";
+import { t, name, inSentence } from "./i18n.ts";
 
 const keys = Object.keys(metrics) as Metric[];
 type Row = Standing & Stats;
@@ -59,37 +60,42 @@ function Comparison({
   }, [id, target]);
   if (!pair)
     return (
-      <Modal title="Colony comparison" close={close}>
-        <p>Loading colonies…</p>
+      <Modal title={t("compare.title")} close={close}>
+        <p>{t("compare.loading")}</p>
       </Modal>
     );
   const [me, other] = pair;
   const stats = [
-    ...keys.map((k) => ({ name: metrics[k], a: me[k], b: other[k] })),
+    ...keys.map((k) => ({
+      label: t(`metric.${k}`),
+      a: me[k],
+      b: other[k],
+    })),
     ...["meat", "larva", ...catalog.map((x) => x.id)]
       .filter((id) => resources.includes(id) || me.stock[id] || other.stock[id])
-      .map((id) => ({ name: names[id], a: me.stock[id], b: other.stock[id] })),
+      .map((id) => ({
+        label: name(id, 2),
+        a: me.stock[id],
+        b: other.stock[id],
+      })),
   ];
   return (
-    <Modal title="Colony comparison" close={close}>
+    <Modal title={t("compare.title")} close={close}>
       <div className="comparison">
         <div>
           <GitCompareArrows />
-          <b>You</b>
+          <b>{t("board.you")}</b>
           <b>{other.name}</b>
         </div>
-        {stats.map(({ name, a, b }) => (
-          <div key={name}>
-            <span>{name}</span>
+        {stats.map(({ label, a, b }) => (
+          <div key={label}>
+            <span>{label}</span>
             <Measure value={a} other={b} />
             <Measure value={b} other={a} />
           </div>
         ))}
       </div>
-      <p className="note">
-        Bars use a logarithmic scale so colonies of very different sizes stay
-        comparable.
-      </p>
+      <p className="note">{t("compare.note")}</p>
     </Modal>
   );
 }
@@ -113,7 +119,7 @@ export function Board({ id }: { id: string }) {
   const [search, find] = useState("");
   const [target, select] = useState("");
   const page = useBoard(sort, search);
-  if (!page) return <p>Loading standings…</p>;
+  if (!page) return <p>{t("board.loading")}</p>;
   const { you, leader, total } = page;
   const columns = [sort, ...keys.filter((k) => k !== sort)];
   const matches = page.rows.slice();
@@ -123,26 +129,24 @@ export function Board({ id }: { id: string }) {
   return (
     <section className="board">
       <div className="title">
-        <h1>Leaderboard</h1>
-        <span className="live">Updates every 5s</span>
+        <h1>{t("page.Leaderboard")}</h1>
+        <span className="live">{t("board.live")}</span>
       </div>
-      <p>
-        Server rank tracks all biomass harvested, even after spending or
-        ascending. Select a player to compare colonies.
-      </p>
+      <p>{t("board.intro")}</p>
       <div className="panel stats">
         <div>
           <Trophy />
-          Your rank by {metrics[sort].toLowerCase()}
+          {t("board.yourRank", { metric: inSentence(t(`metric.${sort}`)) })}
           <strong>{you ? "#" + you.rank : "–"}</strong>
         </div>
         <div>
           <UsersRound />
-          Players<strong>{format(total)}</strong>
+          {t("board.players")}
+          <strong>{format(total)}</strong>
         </div>
         <div>
           <ChartNoAxesColumn />
-          Gap to first
+          {t("board.gap")}
           <strong>
             {you && leader ? brief(leader[sort] - you[sort]) : "–"}
           </strong>
@@ -153,20 +157,20 @@ export function Board({ id }: { id: string }) {
           <label>
             <Search />
             <input
-              placeholder="Find a player"
-              aria-label="Find a player"
+              placeholder={t("board.search")}
+              aria-label={t("board.search")}
               value={search}
               onChange={(e) => find(e.target.value)}
             />
           </label>
           <select
-            aria-label="Rank by"
+            aria-label={t("board.rankBy")}
             value={sort}
             onChange={(e) => set(e.target.value as Metric)}
           >
             {keys.map((k) => (
               <option key={k} value={k}>
-                {metrics[k]}
+                {t(`metric.${k}`)}
               </option>
             ))}
           </select>
@@ -176,11 +180,11 @@ export function Board({ id }: { id: string }) {
             <thead>
               <tr>
                 <th>#</th>
-                <th>Player</th>
+                <th>{t("board.player")}</th>
                 {columns.map((k) => (
                   <th key={k} aria-sort={sort === k ? "descending" : "none"}>
                     <button onClick={() => set(k)}>
-                      {metrics[k]}
+                      {t(`metric.${k}`)}
                       {sort === k && <ArrowDown />}
                     </button>
                   </th>
@@ -190,12 +194,11 @@ export function Board({ id }: { id: string }) {
             <Rows {...{ matches, sort, id, select, columns }} />
           </table>
         </div>
-        {!matches.length && <p>No players match your search.</p>}
+        {!matches.length && <p>{t("board.noMatch")}</p>}
         {total === 1 && (
           <div className="empty">
             <Art id="drone" />
-            You’re the first colony here. Other players will appear when they
-            join this server.
+            {t("board.alone")}
           </div>
         )}
       </div>
@@ -230,10 +233,12 @@ function Rows({
           <td>{p.rank}</td>
           <td>
             {p.id === id ? (
-              <b>{p.name} · You</b>
+              <b className="who">
+                <span>{p.name}</span> · {t("board.you")}
+              </b>
             ) : (
-              <button>
-                {p.name} <ArrowUpRight />
+              <button className="who">
+                <span>{p.name}</span> <ArrowUpRight />
               </button>
             )}
           </td>

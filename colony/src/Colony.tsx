@@ -21,7 +21,6 @@ import { IconHexagons } from "@tabler/icons-react";
 import {
   catalog,
   resources,
-  names,
   workers,
   scouts,
   type Item,
@@ -33,9 +32,10 @@ import {
   production,
   quote,
 } from "../game/model.ts";
-import { format } from "../game/rank.ts";
+import { format, short } from "../game/rank.ts";
 import type { Action } from "../game/protocol.ts";
-import { Art, unitName } from "./common.tsx";
+import { Art } from "./common.tsx";
+import { t, rich, name, noun, description, language } from "./i18n.ts";
 import type { Guide, Lesson } from "./guide.ts";
 
 export type Controls = { c: Colony; act: (a: Action) => void; busy: boolean };
@@ -67,19 +67,19 @@ export function World({
       <div className="worldContent">
         <div className="eyebrow">
           <Orbit size={16} />
-          Homeworld
+          {t("world.homeworld")}
         </div>
         <h1>Vesper Prime</h1>
         <div className="summary">
           <div>
             <span>
-              <IconHexagons /> Swarm size
+              <IconHexagons /> {t("world.size")}
             </span>
             <strong>{format(population)}</strong>
           </div>
           <button onClick={showBoard}>
             <span>
-              <Trophy /> Server rank
+              <Trophy /> {t("world.rank")}
             </span>
             <strong>
               {rank ? "#" + rank : "–"} <ArrowUpRight size={17} />
@@ -89,7 +89,7 @@ export function World({
       </div>
       <button
         className="expand icon"
-        aria-label={expanded ? "Collapse scenery" : "Expand scenery"}
+        aria-label={t(expanded ? "world.collapse" : "world.expand")}
         aria-pressed={expanded}
         onClick={() => expand(!expanded)}
       >
@@ -135,7 +135,11 @@ export function Overview({
           {resources.map((id) => (
             <span key={id}>
               <Art id={id} />
-              <b>{format(c.stock[id], decimals(id))}</b>
+              <b>
+                {c.stock[id] < 100
+                  ? format(c.stock[id], decimals(id))
+                  : short(c.stock[id])}
+              </b>
               <small>+{format(rates[id], 2)}/s</small>
             </span>
           ))}
@@ -154,7 +158,7 @@ export function Resources({ c }: { c: Colony }) {
         <div key={id} className={"resource " + id}>
           <Art id={id} />
           <div>
-            <span>{names[id]}</span>
+            <span>{name(id, 2)}</span>
             <div className="amount">
               <strong>{format(c.stock[id], decimals(id))}</strong>
               <small>+{format(rates[id], 2)}/s</small>
@@ -167,13 +171,12 @@ export function Resources({ c }: { c: Colony }) {
 }
 const groups = { Units: Bug, Structures: Boxes, Upgrades: ChevronsUp };
 type Group = keyof typeof groups;
-const verbs = { Units: "Hatch", Structures: "Build", Upgrades: "Upgrade" };
 function Tip({ lesson, dismiss }: { lesson: Lesson; dismiss: () => void }) {
   return (
     <p className="tip" role="note">
       <Sparkles />
-      {lesson.text}
-      <button aria-label="Dismiss hint" onClick={dismiss}>
+      {t(`guide.${lesson.id}`)}
+      <button aria-label={t("guide.dismiss")} onClick={dismiss}>
         <X />
       </button>
     </p>
@@ -193,7 +196,7 @@ function UnitRow({
   tip?: React.ReactNode;
   guided?: boolean;
 }) {
-  const { id, group, name } = item;
+  const { id, group } = item;
   const { quantity, cost, canBuy } = quote(c, id, order);
   const rate = output(c, item);
   const maxed = group !== "Units" && c.stock[id] >= 100;
@@ -204,14 +207,15 @@ function UnitRow({
       </div>
       <div className="identity">
         <h3>
-          {name} <span key={format(c.stock[id])}>{format(c.stock[id])}</span>
+          {name(id)}{" "}
+          <span key={format(c.stock[id])}>{format(c.stock[id])}</span>
         </h3>
         <p>
-          {item.description ?? (
-            <>
-              Produces <b>{format(rate, 2)}</b> {unitName(item.output, rate)}/s
-            </>
-          )}
+          {description(id) ??
+            rich("unit.produces", {
+              rate: <b>{format(rate, 2)}</b>,
+              unit: noun(item.output!, rate),
+            })}
         </p>
         {tip}
       </div>
@@ -219,19 +223,13 @@ function UnitRow({
       <button
         className={"primary" + (guided && canBuy && !busy ? " guided" : "")}
         disabled={!canBuy || busy}
-        aria-label={
-          verbs[group] +
-          " " +
-          format(quantity) +
-          " " +
-          name +
-          (quantity === 1 ? "" : "s")
-        }
+        aria-label={t(`buyLabel.${group}`, {
+          n: format(quantity),
+          unit: name(id, quantity),
+        })}
         onClick={() => act({ type: "buy", id, order })}
       >
-        {maxed
-          ? "Max level"
-          : verbs[group] + (group === "Units" ? " " + format(quantity) : "")}
+        {maxed ? t("unit.maxLevel") : t(`buy.${group}`, { n: short(quantity) })}
       </button>
     </div>
   );
@@ -245,15 +243,15 @@ function visibleUnits(c: Colony) {
   return [...show(workers, 2), ...show(scouts, 2)];
 }
 const goals = [
-  ["drone", 10, "Grow your swarm"],
-  ["queen", 1, "Automate drone growth"],
-  ["swarmling", 1, "Claim new territory"],
-  ["hatchery", 1, "Build a hatchery"],
-  ["metabolism", 1, "Upgrade metabolism"],
-  ["nexus", 1, "Build a nexus"],
-  ["expansion", 1, "Expand the colony"],
-  ["nest", 1, "Hatch a nest"],
-  ["synapse", 1, "Link the hive mind"],
+  ["drone", 10],
+  ["queen", 1],
+  ["swarmling", 1],
+  ["hatchery", 1],
+  ["metabolism", 1],
+  ["nexus", 1],
+  ["expansion", 1],
+  ["nest", 1],
+  ["synapse", 1],
 ] as const;
 function Goals({ c, focus }: { c: Colony; focus: (item: Item) => void }) {
   const left = goals.filter(([id, n]) => c.stock[id] < n);
@@ -261,25 +259,26 @@ function Goals({ c, focus }: { c: Colony; focus: (item: Item) => void }) {
     <section className="panel goals">
       <h2>
         <Target />
-        Colony goals{" "}
+        {t("goals.title")}{" "}
         <span>
           {goals.length - left.length} / {goals.length}
         </span>
       </h2>
-      {!left.length && (
-        <p>All colony goals complete. Explore ascension in Evolution.</p>
-      )}
-      {left.slice(0, 3).map(([id, target, label]) => {
+      {!left.length && <p>{t("goals.done")}</p>}
+      {left.slice(0, 3).map(([id, target]) => {
         const item = catalog.find((x) => x.id === id)!;
         return (
           <button key={id} onClick={() => focus(item)}>
             <span>
               <Art id={id} />
-              {label}
+              {t(`goal.${id}`)}
               <ChevronRight />
             </span>
             <span className="goalText">
-              {verbs[item.group]} {target} {unitName(id, target)}{" "}
+              {t(`goalTask.${item.group}`, {
+                n: target,
+                unit: noun(id, target),
+              })}{" "}
               <b>
                 {format(c.stock[id])} / {target}
               </b>
@@ -295,14 +294,14 @@ function Goals({ c, focus }: { c: Colony; focus: (item: Item) => void }) {
 function NextGoal({ c, focus }: { c: Colony; focus: (item: Item) => void }) {
   const next = goals.find(([id, n]) => c.stock[id] < n);
   if (!next) return null;
-  const [id, target, label] = next;
+  const [id, target] = next;
   const item = catalog.find((x) => x.id === id)!;
   return (
     <button className="nextGoal" onClick={() => focus(item)}>
       <Target />
       <span>
-        <small>Next goal</small>
-        {label}
+        <small>{t("goals.next")}</small>
+        {t(`goal.${id}`)}
       </span>
       <b>
         {format(c.stock[id])} / {target}
@@ -317,7 +316,7 @@ function Log({ c }: { c: Colony }) {
     <section className="panel log">
       <h2>
         <Activity />
-        Activity log
+        {t("log.title")}
       </h2>
       {c.log.slice(0, open ? 20 : 4).map(({ time, id, quantity }, i) => {
         const { group, message } = describe(id, quantity);
@@ -326,7 +325,7 @@ function Log({ c }: { c: Colony }) {
             {group ? <Plus /> : <Check />}
             {message}
             <time>
-              {new Date(time).toLocaleTimeString([], {
+              {new Date(time).toLocaleTimeString(language(), {
                 hour: "2-digit",
                 minute: "2-digit",
               })}
@@ -336,7 +335,7 @@ function Log({ c }: { c: Colony }) {
       })}
       {c.log.length > 4 && (
         <button onClick={() => toggle(!open)}>
-          {open ? "Show less" : "Show more"}
+          {t(open ? "log.less" : "log.more")}
         </button>
       )}
     </section>
@@ -390,9 +389,9 @@ export function Workshop({
                     onClick={() => select(key)}
                   >
                     <Icon />
-                    {key}
+                    {t(`group.${key}`)}
                     {away && home === key && (
-                      <span className="dot" aria-label="Has a hint" />
+                      <span className="dot" aria-label={t("hint.badge")} />
                     )}
                   </button>
                 );
@@ -403,7 +402,7 @@ export function Workshop({
                 className={
                   "quantity" + (lesson?.target === "quantity" ? " guided" : "")
                 }
-                aria-label="Hatch quantity"
+                aria-label={t("unit.quantity")}
               >
                 {([1, 10, 100, "max"] as const).map((n) => (
                   <button
@@ -414,7 +413,7 @@ export function Workshop({
                       if (n !== 1) guide?.complete("bulk");
                     }}
                   >
-                    {n === "max" ? "Max" : "×" + n}
+                    {n === "max" ? t("unit.max") : "×" + n}
                   </button>
                 ))}
               </div>
@@ -428,10 +427,15 @@ export function Workshop({
                 }
               >
                 <Sparkles />
-                <span>{lesson.text}</span> <b>Open {home ?? lesson.target}</b>
+                <span>{t(`guide.${lesson.id}`)}</span>{" "}
+                <b>
+                  {t("guide.open", {
+                    place: t(home ? `group.${home}` : "page.Evolution"),
+                  })}
+                </b>
                 <ChevronRight />
               </button>
-              <button aria-label="Dismiss hint" onClick={dismiss}>
+              <button aria-label={t("guide.dismiss")} onClick={dismiss}>
                 <X />
               </button>
             </div>
@@ -460,9 +464,7 @@ export function Workshop({
         </section>
         <div className="hint">
           <Clock3 />{" "}
-          {group === "Units"
-            ? "Your swarm keeps producing while you’re away."
-            : "Each level costs four times as much as the last. Maximum level 100."}
+          {t(group === "Units" ? "workshop.awayHint" : "workshop.levelHint")}
         </div>
       </div>
       <aside>
@@ -488,11 +490,12 @@ export function eta(c: Colony, cost: Colony["stock"]) {
   return { seconds };
 }
 export function duration(seconds: number) {
-  if (seconds < 60) return Math.max(1, Math.ceil(seconds)) + "s";
-  if (seconds < 3600) return Math.round(seconds / 60) + "m";
-  if (seconds < 86400) return Math.round(seconds / 3600) + "h";
-  if (seconds < 365 * 86400) return Math.round(seconds / 86400) + "d";
-  return "over a year";
+  if (seconds < 60) return t("time.s", { n: Math.max(1, Math.ceil(seconds)) });
+  if (seconds < 3600) return t("time.m", { n: Math.round(seconds / 60) });
+  if (seconds < 86400) return t("time.h", { n: Math.round(seconds / 3600) });
+  if (seconds < 365 * 86400)
+    return t("time.d", { n: Math.round(seconds / 86400) });
+  return t("time.year");
 }
 function Wait({ c, cost }: { c: Colony; cost: Colony["stock"] }) {
   const { seconds, missing, amount = 0 } = eta(c, cost);
@@ -503,13 +506,13 @@ function Wait({ c, cost }: { c: Colony; cost: Colony["stock"] }) {
     <span className="eta">
       <Clock3 />
       {!missing
-        ? "Ready in ~" + duration(seconds ?? 0)
+        ? t("wait.ready", { time: duration(seconds ?? 0) })
         : resources.includes(missing)
-          ? "No " + unitName(missing, 2) + " income yet"
-          : "Needs " +
-            format(Math.ceil(amount)) +
-            " more " +
-            unitName(missing, Math.ceil(amount))}
+          ? t("wait.noIncome", { unit: noun(missing, 2) })
+          : t("wait.needs", {
+              n: format(Math.ceil(amount)),
+              unit: noun(missing, Math.ceil(amount)),
+            })}
     </span>
   );
 }
@@ -523,14 +526,11 @@ function Cost({
   wait: boolean;
 }) {
   return (
-    <div className="cost" aria-label="Cost">
+    <div className="cost" aria-label={t("unit.cost")}>
       {Object.entries(cost).map(([k, n]) => (
         <span key={k} className={n > c.stock[k] ? "short" : ""}>
           <Art id={k} />
-          {format(n)}{" "}
-          {k === "larva" && n === 1
-            ? "Larva"
-            : names[k] + (n > 1 && !resources.includes(k) ? "s" : "")}
+          {format(n)} {name(k, n)}
         </span>
       ))}
       {wait && <Wait c={c} cost={cost} />}
@@ -539,20 +539,14 @@ function Cost({
 }
 function describe(id: string, quantity: number) {
   const group = catalog.find((x) => x.id === id)?.group;
-  const verb =
-    group &&
-    { Units: "Hatched", Structures: "Built", Upgrades: "Upgraded" }[group];
   return {
     group,
     message: group
-      ? verb +
-        " " +
-        (group === "Upgrades"
-          ? names[id]
-          : format(quantity) + " " + unitName(id, quantity))
-      : id === "start"
-        ? "Colony established"
-        : "Colony ascended",
+      ? t(`log.${group}`, {
+          n: format(quantity),
+          unit: group === "Upgrades" ? name(id) : noun(id, quantity),
+        })
+      : t(id === "start" ? "log.start" : "log.ascend"),
   };
 }
 function useFlight(

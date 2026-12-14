@@ -1,6 +1,7 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { X } from "lucide-react";
-import { icons, names } from "../game/catalog.ts";
+import { icons } from "../game/catalog.ts";
+import { t } from "./i18n.ts";
 
 export function Art({ id }: { id: string }) {
   const n = icons[id];
@@ -40,7 +41,11 @@ export function Modal({
       <section>
         <div className="dialogTitle">
           <h2>{title}</h2>
-          <button className="icon" aria-label="Close" onClick={close}>
+          <button
+            className="icon"
+            aria-label={t("dialog.close")}
+            onClick={close}
+          >
             <X />
           </button>
         </div>
@@ -48,10 +53,4 @@ export function Modal({
       </section>
     </dialog>
   );
-}
-export function unitName(key: string, n: number) {
-  if (key === "larva") return n === 1 ? "larva" : "larvae";
-  if (key === "meat" || key === "energy" || key === "territory")
-    return names[key].toLowerCase();
-  return names[key].toLowerCase() + (n === 1 ? "" : "s");
 }

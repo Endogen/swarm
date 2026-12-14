@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { advance } from "../game/model.ts";
 import type { Action, Player, Session } from "../game/protocol.ts";
+import { t, translateError } from "./i18n.ts";
 
 export async function request(path: string, body?: object) {
   const response = await fetch("/api/" + path, {
@@ -9,10 +10,10 @@ export async function request(path: string, body?: object) {
     headers: { "Content-Type": "application/json" },
     signal: AbortSignal.timeout(10000),
   });
-  if (response.status === 400) throw Error((await response.json()).error);
-  if (response.status === 409)
-    throw Error("Colony updated in another tab. Please retry.");
-  if (!response.ok) throw Error("Connection interrupted. Reconnecting…");
+  if (response.status === 400)
+    throw Error(translateError((await response.json()).error));
+  if (response.status === 409) throw Error(t("error.stale"));
+  if (!response.ok) throw Error(t("error.connection"));
   return response.json();
 }
 export function useSession(showBoard: boolean) {

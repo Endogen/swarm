@@ -1,12 +1,16 @@
 import { useEffect, useState } from "react";
 import type { Colony } from "../game/model.ts";
+import type { Key } from "./locales/en.ts";
+
+// Every lesson has its text under guide.<id> in each locale file.
+type Lessons<K> = K extends `guide.${infer Id}` ? Id : never;
+type LessonId = Exclude<Lessons<Key>, "open" | "dismiss">;
 
 // Beginner hints: one short line at a time, shown where the player acts and
 // finished by doing the thing it suggests. Once every lesson is done the
 // guide stays quiet for good, even after ascension resets the colony.
 export type Lesson = {
-  id: string;
-  text: string;
+  id: LessonId;
   // A catalog item, "quantity" for the bulk selector, or "Evolution".
   target: string;
   // Only offer the lesson when it is relevant right now.
@@ -17,51 +21,43 @@ const owns = (id: string) => (c: Colony) => c.stock[id] >= 1;
 export const lessons: Lesson[] = [
   {
     id: "drone",
-    text: "Drones gather biomass.",
     target: "drone",
     done: owns("drone"),
   },
   {
     id: "bulk",
-    text: "Hatch in bulk with ×10 or Max.",
     target: "quantity",
     done: (c) => c.stock.drone >= 10,
   },
   {
     // Larvae run out early, so this lesson jumps ahead when they do.
     id: "hatchery",
-    text: "Hatcheries grow more larvae.",
     target: "hatchery",
     when: (c) => c.stock.larva < 3 || c.stock.queen >= 1,
     done: owns("hatchery"),
   },
   {
     id: "queen",
-    text: "Queens hatch drones for you.",
     target: "queen",
     done: owns("queen"),
   },
   {
     id: "swarmling",
-    text: "Swarmlings claim territory.",
     target: "swarmling",
     done: owns("swarmling"),
   },
   {
     id: "metabolism",
-    text: "Upgrades make existing units stronger.",
     target: "metabolism",
     done: owns("metabolism"),
   },
   {
     id: "nexus",
-    text: "A nexus generates energy.",
     target: "nexus",
     done: owns("nexus"),
   },
   {
     id: "evolution",
-    text: "Energy lets you ascend.",
     target: "Evolution",
     done: (c) => c.ascensions > 0,
   },

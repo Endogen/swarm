@@ -29,7 +29,9 @@ The start command builds the frontend and serves it with the API on [127.0.0.1:2
 1. Hatch drones. Each costs 10 biomass and one larva. Select Max to spend all available resources on the chosen unit.
 2. Grow to 100 drones and save 810 biomass and one larva for a queen. The queen consumes those drones and produces two new drones per second. Higher tiers appear as their predecessors grow.
 3. Hatch swarmlings for territory. Structures increase larva production and generate energy. Upgrades multiply output. Ascend at 1,000 energy to reset the colony and double production permanently.
-4. Open Settings to set your public name, sound and animation preferences. The game also works with reduced motion and without WebGL.
+4. Open Settings to set your public name, language, sound, animations and beginner hints. Short hints teach the basics during play and stop once you have learned them. The game also works with reduced motion and without WebGL.
+
+The game is available in English and German. It follows the browser's preferred languages and falls back to English. A language chosen in Settings is saved in the browser and takes precedence. To add a language, copy [colony/src/locales/de.ts](colony/src/locales/de.ts), translate it and register it in [colony/src/i18n.ts](colony/src/i18n.ts). The type check reports missing keys.
 
 ## Compare players
 
