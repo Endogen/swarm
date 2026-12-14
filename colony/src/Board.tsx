@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   ArrowDown,
   ArrowUpRight,
@@ -17,31 +17,38 @@ import { t, name, inSentence } from "./i18n.ts";
 
 const keys = Object.keys(metrics) as Metric[];
 type Row = Standing & Stats;
-// The server ranks and pages the standings; the client fetches only the
-// visible page and refreshes it every five seconds while the tab is visible.
-function useBoard(metric: Metric, search: string) {
-  const [page, setPage] = useState<BoardPage>();
+// Keep each result tied to its query, including during the search debounce.
+function useLive<T>(load: () => Promise<T>, delay = 0) {
+  const [result, setResult] = useState<{ load: typeof load; data?: T }>();
   useEffect(() => {
     let live = true;
-    const query = new URLSearchParams({ metric, q: search.trim() });
-    async function load() {
-      if (document.hidden) return;
+    let pending = false;
+    async function refresh() {
+      if (pending || document.hidden) return;
+      pending = true;
       try {
-        const next: BoardPage = await request("board?" + query);
-        if (live) setPage(next);
+        const data = await load();
+        if (live) setResult({ load, data });
       } catch {
-        // The session poll reports connection problems.
+        if (live) setResult({ load });
+      } finally {
+        pending = false;
       }
     }
-    const first = setTimeout(load, search ? 250 : 0);
-    const poll = setInterval(load, 5000);
+    const first = setTimeout(refresh, delay);
+    const poll = setInterval(refresh, 5000);
+    document.addEventListener("visibilitychange", refresh);
     return () => {
       live = false;
       clearTimeout(first);
       clearInterval(poll);
+      document.removeEventListener("visibilitychange", refresh);
     };
-  }, [metric, search]);
-  return page;
+  }, [load, delay]);
+  return result?.load === load ? result : undefined;
+}
+function fetchPlayer(key: string): Promise<Row> {
+  return request("player/" + encodeURIComponent(key));
 }
 function Comparison({
   id,
@@ -52,16 +59,21 @@ function Comparison({
   target: string;
   close: () => void;
 }) {
-  const [pair, setPair] = useState<[Row, Row]>();
-  useEffect(() => {
-    const fetchPlayer = (key: string): Promise<Row> =>
-      request("player/" + encodeURIComponent(key));
-    Promise.all([fetchPlayer(id), fetchPlayer(target)]).then(setPair, close);
-  }, [id, target]);
+  const result = useLive(
+    useCallback(
+      () => Promise.all([fetchPlayer(id), fetchPlayer(target)]),
+      [id, target],
+    ),
+  );
+  const pair = result?.data;
   if (!pair)
     return (
       <Modal title={t("compare.title")} close={close}>
-        <p>{t("compare.loading")}</p>
+        {result ? (
+          <p role="alert">{t("error.connection")}</p>
+        ) : (
+          <p>{t("compare.loading")}</p>
+        )}
       </Modal>
     );
   const [me, other] = pair;
@@ -118,11 +130,18 @@ export function Board({ id }: { id: string }) {
   const [sort, set] = useState<Metric>("harvest");
   const [search, find] = useState("");
   const [target, select] = useState("");
-  const page = useBoard(sort, search);
-  if (!page) return <p>{t("board.loading")}</p>;
-  const { you, leader, total } = page;
+  const query = new URLSearchParams({
+    metric: sort,
+    q: search.trim(),
+  }).toString();
+  const result = useLive(
+    useCallback((): Promise<BoardPage> => request("board?" + query), [query]),
+    search ? 250 : 0,
+  );
+  const page = result?.data;
+  const { you, leader, total } = page ?? {};
   const columns = [sort, ...keys.filter((k) => k !== sort)];
-  const matches = page.rows.slice();
+  const matches = page?.rows.slice() ?? [];
   // Keep your own row visible below the top of the board.
   if (you && !search.trim() && !matches.some((p) => p.id === id))
     matches.push(you);
@@ -142,7 +161,7 @@ export function Board({ id }: { id: string }) {
         <div>
           <UsersRound />
           {t("board.players")}
-          <strong>{format(total)}</strong>
+          <strong>{total === undefined ? "–" : format(total)}</strong>
         </div>
         <div>
           <ChartNoAxesColumn />
@@ -194,8 +213,14 @@ export function Board({ id }: { id: string }) {
             <Rows {...{ matches, sort, id, select, columns }} />
           </table>
         </div>
-        {!matches.length && <p>{t("board.noMatch")}</p>}
-        {total === 1 && (
+        {!page &&
+          (result ? (
+            <p role="alert">{t("error.connection")}</p>
+          ) : (
+            <p>{t("board.loading")}</p>
+          ))}
+        {page && !matches.length && <p>{t("board.noMatch")}</p>}
+        {total === 1 && you?.id === id && (
           <div className="empty">
             <Art id="drone" />
             {t("board.alone")}

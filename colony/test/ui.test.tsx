@@ -5,6 +5,7 @@ HTMLDialogElement.prototype.showModal ??= function () {
 };
 import { expect, it, vi, afterEach } from "vitest";
 import {
+  act,
   render,
   screen,
   fireEvent,
@@ -21,6 +22,7 @@ import { detectLanguage, setLanguage } from "../src/i18n.ts";
 import type { Standing } from "../game/protocol.ts";
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   setLanguage("en");
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
@@ -70,7 +72,7 @@ it("compares server players, searches without renumbering and changes rankings",
   fireEvent.change(search, { target: { value: "orio" } });
   await waitFor(() => expect(screen.queryByText("Lyra")).toBeNull());
   expect(
-    within(screen.getByRole("row", { name: /Orion/ })).getByText("2"),
+    within(await screen.findByRole("row", { name: /Orion/ })).getByText("2"),
   ).toBeTruthy();
   fireEvent.change(search, { target: { value: "none" } });
   expect(await screen.findByText(/No players/)).toBeTruthy();
@@ -322,4 +324,50 @@ it("explains why a tiny batch cannot be hatched at a huge population", () => {
       .hasAttribute("disabled"),
   ).toBe(true);
   expect(screen.getByText("Batch too small for this population")).toBeTruthy();
+});
+it("never labels an old rank with a new metric if loading fails", async () => {
+  vi.stubGlobal("fetch", async (path: string) =>
+    path.includes("metric=size")
+      ? new Response(null, { status: 503 })
+      : Response.json(backend([me, other], path)),
+  );
+  render(<Board id="a" />);
+  await screen.findByText("#1");
+  press("Swarm size");
+  expect(screen.queryByText("#1")).toBeNull();
+  expect(await screen.findByRole("alert")).toBeTruthy();
+  press("Lifetime biomass");
+  expect(await screen.findByText("#1")).toBeTruthy();
+});
+it("does not call a newcomer first while the cached page still has one other player", async () => {
+  vi.stubGlobal("fetch", async (path: string) =>
+    Response.json(backend([other], path)),
+  );
+  render(<Board id="a" />);
+  await screen.findByText("Lyra");
+  expect(screen.queryByText(/first colony/)).toBeNull();
+});
+it("refreshes both sides of an open comparison every five seconds", async () => {
+  vi.useFakeTimers();
+  let players = [me, other];
+  vi.stubGlobal("fetch", async (path: string) =>
+    Response.json(backend(players, path)),
+  );
+  render(<Board id="a" />);
+  const advanceTime = (ms: number) =>
+    act(async () => {
+      await vi.advanceTimersByTimeAsync(ms);
+    });
+  await advanceTime(1);
+  press("Lyra");
+  await advanceTime(1);
+  const detail = within(screen.getByRole("dialog"));
+  expect(detail.getByText("Lyra")).toBeTruthy();
+  players = [
+    { ...me, harvest: 734 },
+    { ...other, name: "Vega" },
+  ];
+  await advanceTime(5000);
+  expect(detail.queryByText("Vega")).toBeTruthy();
+  expect(detail.getByText("734")).toBeTruthy();
 });
