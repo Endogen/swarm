@@ -190,3 +190,28 @@ test("new colonies are limited per network", async (t) => {
   assert.equal(third.status, 429);
   assert.equal(third.headers.get("set-cookie"), null);
 });
+test("unrecognized metric names consistently select lifetime biomass", async (t) => {
+  const api = await serve();
+  t.after(api.close);
+  const { cookie } = await joinGame(api.request);
+  for (const key of ["constructor", "toString", "unknown"]) {
+    const res = await api.request("board?metric=" + key, cookie);
+    assert.equal(res.status, 200);
+    assert.equal((await res.json()).metric, "harvest");
+  }
+});
+test("oversized actions get a client error without changing the colony", async (t) => {
+  const api = await serve();
+  t.after(api.close);
+  const { cookie } = await joinGame(api.request);
+  const res = await api.request("action", cookie, {
+    version: 0,
+    type: "rename",
+    name: "x".repeat(2100),
+  });
+  assert.equal(res.status, 413);
+  assert.equal(
+    (await (await api.request("session", cookie)).json()).version,
+    0,
+  );
+});

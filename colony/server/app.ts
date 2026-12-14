@@ -254,7 +254,8 @@ export function openServer(file: string, options: Options = {}) {
   app.route("/api/session").get(session).post(session);
   app.get("/api/board", (req, res) => {
     const metric = (
-      typeof req.query.metric === "string" && req.query.metric in metrics
+      typeof req.query.metric === "string" &&
+      Object.hasOwn(metrics, req.query.metric)
         ? req.query.metric
         : "harvest"
     ) as Metric;
@@ -313,7 +314,15 @@ export function openServer(file: string, options: Options = {}) {
     res.json({ ...player, rank: rankOf(player.id) });
   });
   app.use((err: Error, req: Request, res: Response, _next: NextFunction) => {
-    if (err instanceof SyntaxError) return res.sendStatus(400);
+    // Keep the 4xx status assigned by the request parser (invalid JSON,
+    // oversized body, unsupported encoding). Never echo the original body.
+    if (
+      "status" in err &&
+      typeof err.status === "number" &&
+      err.status >= 400 &&
+      err.status < 500
+    )
+      return res.status(err.status).json({ error: "Invalid action" });
     console.error(req.path, err.message);
     res.sendStatus(500);
   });
