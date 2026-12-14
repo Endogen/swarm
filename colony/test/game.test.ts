@@ -126,3 +126,14 @@ test("a hatch that cannot increase the stored count never consumes resources", (
   c.stock.larva = 10000;
   assert.ok(buy(c, "drone", "max").stock.drone > c.stock.drone);
 });
+test("an empty max order previews one unit but cannot spend a revision", () => {
+  const c = start(0);
+  const queen = quote(c, "queen", "max");
+  assert.equal(queen.quantity, 1);
+  assert.equal(queen.cost.drone, 100);
+  assert.equal(queen.canBuy, false);
+  assert.throws(() => buy(c, "drone", 0), /Invalid quantity/);
+  c.stock.drone = 2 ** 53;
+  assert.equal(quote(c, "drone", 1).canBuy, false);
+  assert.equal(quote(c, "drone", 2).canBuy, true);
+});
