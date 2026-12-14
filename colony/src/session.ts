@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { advance } from "../game/model.ts";
-import type { Action, Player, Standing } from "../game/protocol.ts";
+import type { Action, Player, Session } from "../game/protocol.ts";
 
-async function request(path: string, body?: object) {
+export async function request(path: string, body?: object) {
   const response = await fetch("/api/" + path, {
     method: body ? "POST" : "GET",
     body: JSON.stringify(body),
@@ -22,14 +22,13 @@ export function useSession(showBoard: boolean) {
     player: Player;
     received: number;
   }>();
-  const [board, setBoard] = useState<Standing[]>([]);
-
   const [offline, setOffline] = useState(false);
 
   const [, tick] = useState(0);
   const revision = useRef(-1);
-  function accept(player: Player) {
+  function accept(player: Session) {
     if (player.version < revision.current) return;
+    if (player.rank) setRank(player.rank);
     revision.current = player.version;
     setSnapshot({ player, received: performance.now() });
   }
@@ -37,16 +36,8 @@ export function useSession(showBoard: boolean) {
     if (pending.current) return;
     pending.current = true;
     try {
-      const current: Player = await request(
-        "session",
-        revision.current < 0 ? {} : undefined,
-      );
-      accept(current);
-      if (showBoard) {
-        const list: Standing[] = await request("board");
-        setBoard(list);
-        setRank(list.findIndex((p) => p.id === current.id) + 1);
-      } else setRank((await request("rank")).rank);
+      // One request per poll: the session response carries the server rank.
+      accept(await request("session", revision.current < 0 ? {} : undefined));
       setOffline(false);
     } catch {
       setOffline(true);
@@ -59,7 +50,6 @@ export function useSession(showBoard: boolean) {
   const colony = snapshot && project(snapshot.player, snapshot.received);
   return {
     player: snapshot?.player,
-    board,
     rank,
     colony,
     send,
@@ -95,7 +85,7 @@ function usePolling(
 }
 function useOrders(
   revision: React.RefObject<number>,
-  accept: (p: Player) => void,
+  accept: (p: Session) => void,
   refresh: () => Promise<void>,
 ) {
   const [busy, setBusy] = useState(false);

@@ -16,6 +16,8 @@ import { App } from "../src/App.tsx";
 import { Board } from "../src/Board.tsx";
 import { Workshop } from "../src/Colony.tsx";
 import { buy, start } from "../game/model.ts";
+import { rank, stats, type Metric } from "../game/rank.ts";
+import type { Standing } from "../game/protocol.ts";
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
@@ -23,25 +25,52 @@ afterEach(() => {
 });
 const press = (name: string) =>
   fireEvent.click(screen.getByRole("button", { name }));
-const me = { id: "a", name: "Orion", ...start(0) };
-const other = { id: "b", name: "Lyra", ...buy(start(0), "drone", 2) };
-it("compares server players, searches without renumbering and changes rankings", () => {
-  render(<Board players={[me, other]} id="a" />);
+const { log: _a, ...mine } = start(0);
+const { log: _b, ...theirs } = buy(start(0), "drone", 2);
+const me: Standing = { id: "a", name: "Orion", ...mine };
+const other: Standing = { id: "b", name: "Lyra", ...theirs };
+// A stand-in for the server's paged board and player lookup.
+function backend(players: Standing[], path: string) {
+  if (path.startsWith("/api/player/"))
+    return stats(players.find((p) => path.endsWith("/" + p.id))!);
+  const params = new URL(path, "http://test").searchParams;
+  const metric = (params.get("metric") || "harvest") as Metric;
+  const q = (params.get("q") || "").toLowerCase();
+  const rows = rank(players, metric).map((p, i) => ({ ...p, rank: i + 1 }));
+  return {
+    metric,
+    total: rows.length,
+    leader: rows[0],
+    you: rows.find((r) => r.id === "a"),
+    rows: rows.filter((r) => r.name.toLowerCase().includes(q)),
+  };
+}
+it("compares server players, searches without renumbering and changes rankings", async () => {
+  const fetch = vi.fn(async (path: string) =>
+    Response.json(backend([me, other], path)),
+  );
+  vi.stubGlobal("fetch", fetch);
+  render(<Board id="a" />);
+  expect(await screen.findByText("#1")).toBeTruthy();
   press("Swarm size");
-  expect(screen.getByText("#2")).toBeTruthy();
+  expect(await screen.findByText("#2")).toBeTruthy();
+  expect(fetch).toHaveBeenCalledWith(
+    expect.stringContaining("metric=size"),
+    expect.anything(),
+  );
   press("Lyra");
-  const detail = within(screen.getByRole("dialog"));
-  expect(detail.getByText("Drone")).toBeTruthy();
+  const detail = within(await screen.findByRole("dialog"));
+  expect(await detail.findByText("Drone")).toBeTruthy();
   expect(detail.getAllByText("2").length).toBeGreaterThan(0);
   press("Close");
   const search = screen.getByLabelText("Find a player");
   fireEvent.change(search, { target: { value: "orio" } });
-  expect(screen.queryByText("Lyra")).toBeNull();
+  await waitFor(() => expect(screen.queryByText("Lyra")).toBeNull());
   expect(
     within(screen.getByRole("row", { name: /Orion/ })).getByText("2"),
   ).toBeTruthy();
   fireEvent.change(search, { target: { value: "none" } });
-  expect(screen.getByText(/No players/)).toBeTruthy();
+  expect(await screen.findByText(/No players/)).toBeTruthy();
 });
 it("previews batch costs, upgrades and structures", () => {
   const action = vi.fn();
@@ -70,13 +99,19 @@ it("plays from a server session through hatching, navigation and settings", asyn
   vi.stubGlobal("matchMedia", () => ({ matches: true }));
   let colony = start(0);
   vi.stubGlobal("fetch", async (path: string, init: RequestInit) => {
-    if (path === "/api/rank") return Response.json({ rank: 1 });
-    if (path === "/api/board") return Response.json([me]);
+    if (path.startsWith("/api/board"))
+      return Response.json(backend([me], path));
     if (path === "/api/action") {
       const action = JSON.parse(String(init.body));
       if (action.type === "buy") colony = buy(colony, action.id, action.order);
     }
-    return Response.json({ id: "a", name: "Orion", colony, version: 0 });
+    return Response.json({
+      id: "a",
+      name: "Orion",
+      colony,
+      version: 0,
+      rank: 1,
+    });
   });
   render(<App />);
   await screen.findByText("Vesper Prime");
@@ -116,13 +151,13 @@ it("still supports play when WebGL is unavailable and reports a stale action", a
     .spyOn(HTMLCanvasElement.prototype, "getContext")
     .mockReturnValue(null);
   vi.stubGlobal("fetch", async (path: string) => {
-    if (path === "/api/rank") return Response.json({ rank: 1 });
     if (path === "/api/action") return new Response(null, { status: 409 });
     return Response.json({
       id: "a",
       name: "Orion",
       colony: start(1),
       version: 1,
+      rank: 1,
     });
   });
   render(<App />);

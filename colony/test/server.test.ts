@@ -4,9 +4,9 @@ import { once } from "node:events";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { openServer } from "../server/app.ts";
-async function serve(file = ":memory:") {
-  const { app, db } = openServer(file);
+import { openServer, type Options } from "../server/app.ts";
+async function serve(file = ":memory:", options: Options = { refreshMs: 0 }) {
+  const { app, db } = openServer(file, options);
   const server = app.listen(0, "127.0.0.1");
   await once(server, "listening");
   const address = server.address();
@@ -60,14 +60,20 @@ test("separate players see the same server-calculated rankings, surviving restar
   api.close();
   api = await serve(file);
   const board = await (await api.request("board", b.cookie)).json();
-  assert.equal(board.length, 2);
-  assert.equal(board[0].id, a.player.id);
-  assert.equal(board[0].stock.drone, 2);
-  assert.ok(board[0].harvest > 0);
-  assert.equal(board[1].name, "Orion");
-  assert.equal(board[1].stock.drone, 0);
-  assert.ok(!JSON.stringify(board).includes(a.cookie.split("=")[1]));
-  assert.ok(!("log" in board[0]));
+  assert.equal(board.total, 2);
+  assert.equal(board.rows[0].id, a.player.id);
+  assert.equal(board.rows[0].size, 2);
+  assert.ok(board.rows[0].harvest > 0);
+  assert.equal(board.rows[1].name, "Orion");
+  assert.equal(board.you.rank, 2);
+  assert.ok(!("stock" in board.rows[0]));
+  const detail = await (
+    await api.request("player/" + a.player.id, b.cookie)
+  ).json();
+  assert.equal(detail.stock.drone, 2);
+  assert.ok(!("log" in detail));
+  assert.ok(!JSON.stringify(detail).includes(a.cookie.split("=")[1]));
+  assert.equal((await api.request("player/nobody", b.cookie)).status, 404);
   const saved = await (await api.request("session", a.cookie, {})).json();
   assert.equal(saved.colony.stock.drone, 2);
   assert.equal(saved.version, 1);
@@ -120,9 +126,67 @@ test("polling never creates a player, ranks are compact and names are unique", a
     400,
   );
   const board = await (await api.request("board", a.cookie)).json();
-  assert.equal(board.length, 2);
-  const result = await (await api.request("rank", a.cookie)).json();
-  assert.deepEqual(result, {
-    rank: board.findIndex((r: { id: string }) => r.id === a.player.id) + 1,
+  assert.equal(board.total, 2);
+  const session = await (await api.request("session", a.cookie)).json();
+  assert.equal(session.rank, board.you.rank);
+});
+test("the board is paged, searchable and ranked by any metric on the server", async (t) => {
+  const api = await serve();
+  t.after(api.close);
+  const players = [];
+  for (let i = 0; i < 4; i++) players.push(await joinGame(api.request));
+  const [first, , , last] = players;
+  await api.request("action", first.cookie, {
+    type: "rename",
+    name: "Zephyr",
+    version: 0,
   });
+  await api.request("action", last.cookie, {
+    type: "buy",
+    id: "drone",
+    order: 3,
+    version: 0,
+  });
+  const page = await (
+    await api.request("board?metric=size&limit=2", first.cookie)
+  ).json();
+  assert.equal(page.metric, "size");
+  assert.equal(page.total, 4);
+  assert.equal(page.rows.length, 2);
+  assert.equal(page.rows[0].id, last.player.id);
+  assert.equal(page.leader.id, last.player.id);
+  assert.ok(page.you.rank >= 1);
+  const found = await (
+    await api.request("board?q=zeph&metric=bogus", last.cookie)
+  ).json();
+  assert.equal(found.metric, "harvest");
+  assert.deepEqual(
+    found.rows.map((r: { name: string }) => r.name),
+    ["Zephyr"],
+  );
+});
+test("standings refresh on a timer instead of on every purchase", async (t) => {
+  const api = await serve(":memory:", { refreshMs: 60000 });
+  t.after(api.close);
+  const a = await joinGame(api.request);
+  const b = await joinGame(api.request);
+  const before = await (await api.request("board", a.cookie)).json();
+  await api.request("action", b.cookie, {
+    type: "buy",
+    id: "drone",
+    order: 3,
+    version: 0,
+  });
+  const after = await (await api.request("board?metric=size", a.cookie)).json();
+  assert.ok(after.rows.every((r: { size: number }) => r.size === 0));
+  assert.equal(after.total, before.total);
+});
+test("new colonies are limited per network", async (t) => {
+  const api = await serve(":memory:", { refreshMs: 0, signupsPerHour: 2 });
+  t.after(api.close);
+  await joinGame(api.request);
+  await joinGame(api.request);
+  const third = await api.request("session", "", {});
+  assert.equal(third.status, 429);
+  assert.equal(third.headers.get("set-cookie"), null);
 });

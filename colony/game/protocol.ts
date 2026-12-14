@@ -1,11 +1,31 @@
 import type { Colony, Order } from "./model.ts";
+import type { Metric } from "./rank.ts";
 export type Player = {
   id: string;
   name: string;
   version: number;
   colony: Colony;
 };
+// Session and action responses carry the player's server rank by lifetime
+// biomass; 0 means the player has not appeared in the standings yet.
+export type Session = Player & { rank: number };
 export type Standing = Pick<Player, "id" | "name"> & Omit<Colony, "log">;
+export type Stats = {
+  harvest: number;
+  size: number;
+  rate: number;
+  territory: number;
+  energy: number;
+  ascensions: number;
+};
+export type BoardRow = Pick<Player, "id" | "name"> & Stats & { rank: number };
+export type BoardPage = {
+  metric: Metric;
+  total: number;
+  leader?: BoardRow;
+  you?: BoardRow;
+  rows: BoardRow[];
+};
 export type Action =
   | { type: "buy"; id: string; order: Order }
   | { type: "ascend" }

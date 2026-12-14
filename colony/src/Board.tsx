@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   ArrowDown,
   ArrowUpRight,
@@ -9,21 +9,61 @@ import {
   GitCompareArrows,
 } from "lucide-react";
 import { catalog, names, resources } from "../game/catalog.ts";
-import { format, rank, metrics, type Metric } from "../game/rank.ts";
-import type { Standing } from "../game/protocol.ts";
+import { format, metrics, type Metric } from "../game/rank.ts";
+import type { BoardPage, BoardRow, Standing, Stats } from "../game/protocol.ts";
 import { Art, Modal } from "./common.tsx";
+import { request } from "./session.ts";
 
 const keys = Object.keys(metrics) as Metric[];
-type Row = ReturnType<typeof rank>[number];
+type Row = Standing & Stats;
+// The server ranks and pages the standings; the client fetches only the
+// visible page and refreshes it every five seconds while the tab is visible.
+function useBoard(metric: Metric, search: string) {
+  const [page, setPage] = useState<BoardPage>();
+  useEffect(() => {
+    let live = true;
+    const query = new URLSearchParams({ metric, q: search.trim() });
+    async function load() {
+      if (document.hidden) return;
+      try {
+        const next: BoardPage = await request("board?" + query);
+        if (live) setPage(next);
+      } catch {
+        // The session poll reports connection problems.
+      }
+    }
+    const first = setTimeout(load, search ? 250 : 0);
+    const poll = setInterval(load, 5000);
+    return () => {
+      live = false;
+      clearTimeout(first);
+      clearInterval(poll);
+    };
+  }, [metric, search]);
+  return page;
+}
 function Comparison({
-  me,
-  other,
+  id,
+  target,
   close,
 }: {
-  me: Row;
-  other: Row;
+  id: string;
+  target: string;
   close: () => void;
 }) {
+  const [pair, setPair] = useState<[Row, Row]>();
+  useEffect(() => {
+    const fetchPlayer = (key: string): Promise<Row> =>
+      request("player/" + encodeURIComponent(key));
+    Promise.all([fetchPlayer(id), fetchPlayer(target)]).then(setPair, close);
+  }, [id, target]);
+  if (!pair)
+    return (
+      <Modal title="Colony comparison" close={close}>
+        <p>Loading colonies…</p>
+      </Modal>
+    );
+  const [me, other] = pair;
   const stats = [
     ...keys.map((k) => ({ name: metrics[k], a: me[k], b: other[k] })),
     ...["meat", "larva", ...catalog.map((x) => x.id)]
@@ -55,18 +95,18 @@ function Comparison({
     </Modal>
   );
 }
-export function Board({ players, id }: { players: Standing[]; id: string }) {
+export function Board({ id }: { id: string }) {
   const [sort, set] = useState<Metric>("harvest");
   const [search, find] = useState("");
   const [target, select] = useState("");
-  if (!players.length) return <p>Loading standings…</p>;
-  const rows = rank(players, sort);
+  const page = useBoard(sort, search);
+  if (!page) return <p>Loading standings…</p>;
+  const { you, leader, total } = page;
   const columns = [sort, ...keys.filter((k) => k !== sort)];
-  const me = rows.find((p) => p.id === id);
-  const other = rows.find((p) => p.id === target);
-  const matches = rows
-    .map((p, i) => ({ ...p, rank: i + 1 }))
-    .filter((p) => p.name.toLowerCase().includes(search.trim().toLowerCase()));
+  const matches = page.rows.slice();
+  // Keep your own row visible below the top of the board.
+  if (you && !search.trim() && !matches.some((p) => p.id === id))
+    matches.push(you);
   return (
     <section className="board">
       <div className="title">
@@ -81,16 +121,18 @@ export function Board({ players, id }: { players: Standing[]; id: string }) {
         <div>
           <Trophy />
           Your rank by {metrics[sort].toLowerCase()}
-          <strong>#{rows.findIndex((p) => p.id === id) + 1}</strong>
+          <strong>{you ? "#" + you.rank : "–"}</strong>
         </div>
         <div>
           <UsersRound />
-          Players<strong>{players.length}</strong>
+          Players<strong>{format(total)}</strong>
         </div>
         <div>
           <ChartNoAxesColumn />
           Gap to first
-          <strong>{me ? format(rows[0][sort] - me[sort], 2) : "–"}</strong>
+          <strong>
+            {you && leader ? format(leader[sort] - you[sort], 2) : "–"}
+          </strong>
         </div>
       </div>
       <div className="panel">
@@ -136,7 +178,7 @@ export function Board({ players, id }: { players: Standing[]; id: string }) {
           </table>
         </div>
         {!matches.length && <p>No players match your search.</p>}
-        {players.length === 1 && (
+        {total === 1 && (
           <div className="empty">
             <Art id="drone" />
             You’re the first colony here. Other players will appear when they
@@ -144,8 +186,8 @@ export function Board({ players, id }: { players: Standing[]; id: string }) {
           </div>
         )}
       </div>
-      {me && other && (
-        <Comparison me={me} other={other} close={() => select("")} />
+      {target && (
+        <Comparison id={id} target={target} close={() => select("")} />
       )}
     </section>
   );
@@ -158,7 +200,7 @@ function Rows({
   select,
   columns,
 }: {
-  matches: (Row & { rank: number })[];
+  matches: BoardRow[];
   sort: Metric;
   id: string;
   select: (id: string) => void;

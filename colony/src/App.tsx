@@ -232,7 +232,6 @@ function Content({
   motion,
   rank,
   go,
-  board,
 }: {
   page: Page;
   me: Standing;
@@ -240,7 +239,6 @@ function Content({
   motion: boolean;
   rank: number;
   go: (page: Page) => void;
-  board: Standing[];
 }) {
   const { c } = controls;
   return (
@@ -260,7 +258,7 @@ function Content({
         </>
       )}
       {page === "Evolution" && <Evolution {...controls} />}
-      {page === "Leaderboard" && <Board players={board} id={me.id} />}
+      {page === "Leaderboard" && <Board id={me.id} />}
     </>
   );
 }
@@ -269,7 +267,6 @@ export function App() {
   const {
     player,
     colony: c,
-    board,
     send,
     busy,
     error,
@@ -302,7 +299,7 @@ export function App() {
       <Header {...{ page, go, audio, toggleAudio, open, player }} />
       <main className="wrap">
         <Alerts offline={offline} error={modal ? "" : error} clear={clear} />
-        <Content {...{ page, me, controls, motion, rank, go, board }} />
+        <Content {...{ page, me, controls, motion, rank, go }} />
         <Status offline={offline} busy={busy} />
       </main>
       {modal && (

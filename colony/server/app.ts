@@ -5,10 +5,32 @@ import express, {
   type Response,
   type NextFunction,
 } from "express";
+import compression from "compression";
 import helmet from "helmet";
 import { rateLimit } from "express-rate-limit";
-import { start, advance, buy, ascend } from "../game/model.ts";
-import type { Player, Standing } from "../game/protocol.ts";
+import { start, advance, buy, ascend, type Colony } from "../game/model.ts";
+import { stats, byMetric, metrics, type Metric } from "../game/rank.ts";
+import type {
+  BoardPage,
+  BoardRow,
+  Player,
+  Standing,
+  Stats,
+} from "../game/protocol.ts";
+
+export type Options = {
+  // How long computed standings stay valid. Purchases no longer invalidate
+  // them, so ranking work is bounded by time rather than by player activity.
+  refreshMs?: number;
+  // New colonies allowed per client IP per hour.
+  signupsPerHour?: number;
+};
+type Row = Standing & Stats;
+type Standings = {
+  at: number;
+  rows: Row[];
+  sorted: Partial<Record<Metric, { rows: Row[]; rank: Map<string, number> }>>;
+};
 
 function sessionKey(req: Request) {
   const token = req.headers.cookie?.match(
@@ -26,6 +48,16 @@ function read(row: Record<string, unknown>): Player {
     version: Number(row.version),
     colony: advance(JSON.parse(String(row.state)), Date.now()),
   };
+}
+function standing({
+  id,
+  name,
+  colony,
+}: Pick<Player, "id" | "name"> & {
+  colony: Colony;
+}): Standing {
+  const { at, ascensions, harvest, stock } = colony;
+  return { id, name, at, ascensions, harvest, stock };
 }
 function validName(value: unknown) {
   if (
@@ -58,63 +90,137 @@ function apply(p: Player, body: Record<string, unknown>) {
   }
   p.version++;
 }
-function register(db: DatabaseSync, res: Response) {
-  const token = randomBytes(32).toString("hex");
-  const id = randomUUID();
-  const p = {
-    id,
-    name: "Nova-" + id.slice(0, 8),
-    version: 0,
-    colony: start(Date.now()),
-  };
-  db.prepare("INSERT INTO players VALUES(?,?,?,?,?)").run(
-    id,
-    hash(token),
-    p.name,
-    p.version,
-    JSON.stringify(p.colony),
-  );
-  res.cookie("swarm", token, {
-    httpOnly: true,
-    sameSite: "strict",
-    secure: process.env.SECURE_COOKIE === "1",
-    maxAge: 365 * 86400000,
-  });
-  return p;
+const duplicateName = (e: unknown) =>
+  e instanceof Error &&
+  /UNIQUE constraint failed: players\.name/.test(e.message);
+function publicRow(r: Row, rank: number): BoardRow {
+  const { id, name, harvest, size, rate, territory, energy, ascensions } = r;
+  return { id, name, rank, harvest, size, rate, territory, energy, ascensions };
 }
-function snapshot(db: DatabaseSync) {
-  const rows = db.prepare("SELECT id,name,version,state FROM players").all();
-  return rows
-    .map((row) => {
-      const {
-        id,
-        name,
-        colony: { at, ascensions, harvest, stock },
-      } = read(row);
-      return { id, name, at, ascensions, harvest, stock };
-    })
-    .sort((a, b) => b.harvest - a.harvest || a.id.localeCompare(b.id));
-}
-export function openServer(file: string) {
+
+export function openServer(file: string, options: Options = {}) {
+  const refreshMs = options.refreshMs ?? 2000;
   const db = new DatabaseSync(file);
   db.exec(`PRAGMA journal_mode=WAL;
+ PRAGMA synchronous=NORMAL;
  CREATE TABLE IF NOT EXISTS players(id TEXT PRIMARY KEY, secret TEXT UNIQUE, name TEXT UNIQUE COLLATE NOCASE, version INTEGER, state TEXT)`);
-  const app = express();
-  let cache: Standing[] | undefined;
   const get = db.prepare(
     "SELECT id,name,version,state FROM players WHERE secret=?",
   );
   const save = db.prepare(
     "UPDATE players SET name=?,state=?,version=? WHERE id=? AND version=?",
   );
+  const insert = db.prepare("INSERT INTO players VALUES(?,?,?,?,?)");
+
+  // Every colony's public state stays in memory, updated on each save, so
+  // ranking never re-reads or re-parses the database.
+  const colonies = new Map<string, Standing>();
+  for (const row of db.prepare("SELECT id,name,state FROM players").all()) {
+    const colony: Colony = JSON.parse(String(row.state));
+    colonies.set(
+      String(row.id),
+      standing({ id: String(row.id), name: String(row.name), colony }),
+    );
+  }
+  const remember = (p: Player) => colonies.set(p.id, standing(p));
+
+  const project = (s: Standing, now: number): Row =>
+    stats(
+      standing({
+        id: s.id,
+        name: s.name,
+        colony: advance({ ...s, log: [] }, now),
+      }),
+    );
+  // Small servers rebuild in one go. Larger ones rebuild in slices between
+  // requests and keep serving the previous standings until the new set is
+  // complete, so the event loop never stalls for long.
+  const slice = 2000;
+  let current: Standings | undefined;
+  let building = false;
+  function rebuild() {
+    const now = Date.now();
+    const list = [...colonies.values()];
+    if (!current || list.length <= slice) {
+      current = { at: now, rows: list.map((s) => project(s, now)), sorted: {} };
+      return;
+    }
+    building = true;
+    const rows: Row[] = [];
+    const step = () => {
+      const end = Math.min(list.length, rows.length + slice);
+      for (let i = rows.length; i < end; i++) rows.push(project(list[i], now));
+      if (rows.length < list.length) return void setImmediate(step);
+      current = { at: now, rows, sorted: {} };
+      building = false;
+    };
+    setImmediate(step);
+  }
+  function standings() {
+    if (!current || (!building && Date.now() - current.at >= refreshMs))
+      rebuild();
+    return current!;
+  }
+  function ranked(metric: Metric) {
+    const s = standings();
+    let order = s.sorted[metric];
+    if (!order) {
+      const rows = s.rows.slice().sort(byMetric(metric));
+      order = { rows, rank: new Map(rows.map((r, i) => [r.id, i + 1])) };
+      s.sorted[metric] = order;
+    }
+    return order;
+  }
+  const rankOf = (id: string) => ranked("harvest").rank.get(id) ?? 0;
+
+  function register(res: Response) {
+    const token = randomBytes(32).toString("hex");
+    const id = randomUUID();
+    const colony = start(Date.now());
+    // Random default names can collide; retry rather than fail the signup.
+    for (let attempt = 0; ; attempt++) {
+      const name = "Nova-" + randomBytes(4).toString("hex");
+      try {
+        insert.run(id, hash(token), name, 0, JSON.stringify(colony));
+        const p = { id, name, version: 0, colony };
+        remember(p);
+        res.cookie("swarm", token, {
+          httpOnly: true,
+          sameSite: "strict",
+          secure: process.env.SECURE_COOKIE === "1",
+          maxAge: 365 * 86400000,
+        });
+        return p;
+      } catch (e) {
+        if (!duplicateName(e) || attempt >= 4) throw e;
+      }
+    }
+  }
+
+  const app = express();
   app.use(
     helmet({
       strictTransportSecurity: process.env.SECURE_COOKIE === "1" ? {} : false,
       contentSecurityPolicy: { directives: { upgradeInsecureRequests: null } },
     }),
   );
+  // express-rate-limit logs a warning when X-Forwarded-For arrives untrusted.
   if (process.env.TRUST_PROXY) app.set("trust proxy", process.env.TRUST_PROXY);
-  app.use(express.static("dist"));
+  app.use(compression());
+  app.use(
+    express.static("dist", {
+      setHeaders(res, path) {
+        // Vite fingerprints everything under assets/, so it never changes.
+        if (/[\\/]assets[\\/]/.test(path))
+          res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+      },
+    }),
+  );
+  const signup = rateLimit({
+    windowMs: 3600000,
+    limit: options.signupsPerHour ?? 30,
+    message: { error: "Too many new colonies from this network. Try later." },
+  });
   app.use(
     "/api",
     rateLimit({ windowMs: 60000, limit: 600 }),
@@ -132,25 +238,51 @@ export function openServer(file: string) {
     }
     if (req.path !== "/session" || req.method !== "POST")
       return res.sendStatus(401);
-    cache = undefined;
-    res.locals.player = register(db, res);
-    next();
+    signup(req, res, () => {
+      try {
+        res.locals.player = register(res);
+      } catch (e) {
+        return next(e);
+      }
+      next();
+    });
   });
-  app
-    .route("/api/session")
-    .get((_req, res) => res.json(res.locals.player))
-    .post((_req, res) => res.json(res.locals.player));
-  function standings() {
-    if (!cache?.length || Date.now() - cache[0].at >= 2000)
-      cache = snapshot(db);
-    return cache;
-  }
-  app.get("/api/board", (_req, res) => res.json(standings()));
-  app.get("/api/rank", (_req, res) =>
-    res.json({
-      rank: standings().findIndex((p) => p.id === res.locals.player.id) + 1,
-    }),
-  );
+  const session = (_req: Request, res: Response) => {
+    const player: Player = res.locals.player;
+    res.json({ ...player, rank: rankOf(player.id) });
+  };
+  app.route("/api/session").get(session).post(session);
+  app.get("/api/board", (req, res) => {
+    const metric = (
+      typeof req.query.metric === "string" && req.query.metric in metrics
+        ? req.query.metric
+        : "harvest"
+    ) as Metric;
+    const limit = Math.min(100, Math.max(1, Number(req.query.limit) || 50));
+    const query =
+      typeof req.query.q === "string" ? req.query.q.trim().toLowerCase() : "";
+    const { rows, rank } = ranked(metric);
+    const page: BoardRow[] = [];
+    for (let i = 0; i < rows.length && page.length < limit; i++)
+      if (!query || rows[i].name.toLowerCase().includes(query))
+        page.push(publicRow(rows[i], i + 1));
+    const id = res.locals.player.id;
+    const mine = rank.get(id);
+    const body: BoardPage = {
+      metric,
+      total: rows.length,
+      leader: rows[0] && publicRow(rows[0], 1),
+      you: mine ? publicRow(rows[mine - 1], mine) : undefined,
+      rows: page,
+    };
+    res.json(body);
+  });
+  app.get("/api/player/:id", (req, res) => {
+    const s = colonies.get(req.params.id);
+    if (!s) return res.sendStatus(404);
+    const c = advance({ ...s, log: [] }, Date.now());
+    res.json(stats(standing({ id: s.id, name: s.name, colony: c })));
+  });
   app.post("/api/action", (req, res) => {
     const player: Player = res.locals.player;
     if (req.body.version !== player.version)
@@ -162,22 +294,23 @@ export function openServer(file: string) {
         error: error instanceof Error ? error.message : "Invalid action",
       });
     }
-    if (
-      db
-        .prepare("SELECT id FROM players WHERE name=? AND id<>?")
-        .get(player.name, player.id)
-    )
-      return res.status(400).json({ error: "That name is already in use." });
-    const saved = save.run(
-      player.name,
-      JSON.stringify(player.colony),
-      player.version,
-      player.id,
-      req.body.version,
-    );
+    let saved;
+    try {
+      saved = save.run(
+        player.name,
+        JSON.stringify(player.colony),
+        player.version,
+        player.id,
+        req.body.version,
+      );
+    } catch (e) {
+      if (duplicateName(e))
+        return res.status(400).json({ error: "That name is already in use." });
+      throw e;
+    }
     if (!saved.changes) return res.sendStatus(409);
-    cache = undefined;
-    res.json(player);
+    remember(player);
+    res.json({ ...player, rank: rankOf(player.id) });
   });
   app.use((err: Error, req: Request, res: Response, _next: NextFunction) => {
     if (err instanceof SyntaxError) return res.sendStatus(400);

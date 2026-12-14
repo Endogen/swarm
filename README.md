@@ -33,16 +33,17 @@ The start command builds the frontend and serves it with the API on [127.0.0.1:2
 
 ## Compare players
 
-The leaderboard refreshes every five seconds while open. Server rank uses lifetime harvested biomass, including production while away. Spending and ascension keep that total intact. Select another metric to rank by swarm size, biomass per second, territory, energy or ascensions. Search keeps the original rank. Select another player for a side-by-side comparison including available stock, unit counts, buildings and upgrades.
+The leaderboard refreshes every five seconds while open and shows the top 50 players plus your own row. Server rank uses lifetime harvested biomass, including production while away. Spending and ascension keep that total intact. Select another metric to rank by swarm size, biomass per second, territory, energy or ascensions. Search keeps the original rank. Select another player for a side-by-side comparison including available stock, unit counts, buildings and upgrades.
 
 A new browser profile creates a new colony on its first visit. The server stores its save. A one-year HTTP-only cookie identifies the player. **Clearing or losing that cookie loses access to the colony.** There is no account recovery or cross-device sign-in. Use a second browser profile to test another player. All players on the same server can see names and current colony statistics. The activity log stays private.
 
 ## Run a server
 
 - Use one Node process per database. For direct Node hosting, `HOST` defaults to loopback, `PORT` to 2015 and `DATA_DIR` to `colony/data` when launched from the root scripts. Compose listens on all interfaces by default.
-- Put public deployments behind HTTPS and set `SECURE_COOKIE=1`. Set `TRUST_PROXY` to your trusted proxy address or subnet when applicable. Leave it unset for direct connections. Rate limits use the client IP.
+- Put public deployments behind HTTPS and set `SECURE_COOKIE=1`. Set `TRUST_PROXY` to your trusted proxy address or subnet when applicable. Leave it unset for direct connections. Rate limits use the client IP. Behind a proxy without `TRUST_PROXY`, every player shares one limit of 600 requests per minute, enough for only about 25 players.
 - Back up the data directory with the service stopped, or use SQLite's online backup facility. Avoid removing the Docker volume when upgrading.
-- Game actions use a revision check. The server computes production and costs from elapsed server time and rejects stale or unaffordable actions. Clients cannot post a score. Guest players can create multiple colonies. This is designed for community servers, with the full standings held in memory during ranking.
+- Game actions use a revision check. The server computes production and costs from elapsed server time and rejects stale or unaffordable actions. Clients cannot post a score. Guest players can create multiple colonies, up to 30 new colonies per IP per hour.
+- Every colony's public state is held in memory. Standings are recomputed at most every two seconds, not on each purchase. Servers with more than 2,000 colonies recompute them in slices between requests, serving the previous standings meanwhile. The server compresses responses and caches fingerprinted assets for a year. A load test on one process handled 100,000 colonies with 2,000 players active at once, with a median response under 5 ms and no errors. Memory use is roughly 6 KiB per colony.
 - Stocks and lifetime harvest cap at 1e200. Structures, upgrades and ascensions cap at 100 levels. Large values use floating-point arithmetic.
 
 ## Scope and credits
