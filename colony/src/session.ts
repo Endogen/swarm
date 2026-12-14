@@ -19,41 +19,25 @@ export async function request(path: string, body?: object) {
     headers: { "Content-Type": "application/json" },
     signal: AbortSignal.timeout(10000),
   });
-  if (response.status === 400)
-    throw new RequestError(errorKey((await response.json()).error));
-  if (response.status === 401) throw new RequestError("error.session");
-  if (response.status === 429) {
-    const json = response.headers
-      .get("content-type")
-      ?.includes("application/json");
-    throw new RequestError(
-      json && path === "session" && body ? "error.signup" : "error.limit",
-    );
-  }
-  if (response.status === 409) throw new RequestError("error.stale");
-  if (!response.ok) throw new RequestError("error.connection");
+  if (!response.ok) throw new RequestError(await failure(response));
   return response.json();
 }
+async function failure(response: Response): Promise<Key> {
+  if (response.status === 400) return errorKey((await response.json()).error);
+  if (response.status === 401) return "error.session";
+  if (response.status === 409) return "error.stale";
+  // Only the registration limiter sends a JSON message.
+  if (response.status === 429)
+    return response.headers.get("content-type")?.includes("application/json")
+      ? "error.signup"
+      : "error.limit";
+  return "error.connection";
+}
 export function useSession(showBoard: boolean) {
-  const [rank, setRank] = useState(0);
+  const { rank, snapshot, latest, accept } = useSnapshot();
   const pending = useRef(false);
-  const [snapshot, setSnapshot] = useState<{
-    player: Player;
-    received: number;
-  }>();
   const [problem, setProblem] = useState<Key>();
-
   const [, tick] = useState(0);
-  const latest = useRef<Session | undefined>(undefined);
-  function accept(player: Session) {
-    const previous = latest.current;
-    if (previous && previous.id !== player.id)
-      throw new RequestError("error.session");
-    if (previous && player.version < previous.version) return;
-    if (player.rank) setRank(player.rank);
-    latest.current = player;
-    setSnapshot({ player, received: performance.now() });
-  }
   async function refresh() {
     if (pending.current) return;
     pending.current = true;
@@ -75,7 +59,7 @@ export function useSession(showBoard: boolean) {
   );
   const colony = snapshot && project(snapshot.player, snapshot.received);
   return {
-    player: snapshot?.player,
+    player: problem === "error.session" ? undefined : snapshot?.player,
     rank,
     colony,
     send,
@@ -148,4 +132,25 @@ function useOrders(
 
 function project({ colony }: Player, received: number) {
   return advance(colony, colony.at + performance.now() - received);
+}
+
+function useSnapshot() {
+  const [rank, setRank] = useState(0);
+
+  const [snapshot, setSnapshot] = useState<{
+    player: Player;
+    received: number;
+  }>();
+
+  const latest = useRef<Session | undefined>(undefined);
+  function accept(player: Session) {
+    const previous = latest.current;
+    if (previous && previous.id !== player.id)
+      throw new RequestError("error.session");
+    if (previous && player.version < previous.version) return;
+    if (player.rank) setRank(player.rank);
+    latest.current = player;
+    setSnapshot({ player, received: performance.now() });
+  }
+  return { rank, snapshot, latest, accept };
 }

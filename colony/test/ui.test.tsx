@@ -531,3 +531,36 @@ it("invalidates a pending ascension confirmation when another tab ascends", asyn
   });
   expect(screen.queryByRole("dialog")).toBeNull();
 });
+it("pins the resource ticker only above the viewport and disconnects on navigation", async () => {
+  serveColony(start(0));
+  let report: (entries: Partial<IntersectionObserverEntry>[]) => void;
+  const disconnect = vi.fn();
+  vi.stubGlobal(
+    "IntersectionObserver",
+    class {
+      constructor(callback: typeof report) {
+        report = callback;
+      }
+      observe() {}
+      disconnect = disconnect;
+    },
+  );
+  const { container } = render(<App />);
+  await screen.findByText("Vesper Prime");
+  const move = (top: number) =>
+    act(() =>
+      report([
+        { isIntersecting: false, boundingClientRect: new DOMRect(0, top) },
+      ]),
+    );
+  move(1000);
+  expect(container.querySelector(".ticker.pinned")).toBeNull();
+  move(-100);
+  expect(container.querySelector(".ticker.pinned")).toBeTruthy();
+  press("Edit profile");
+  press("Close");
+  press("Evolution");
+  expect(disconnect).toHaveBeenCalled();
+  press("SWARM");
+  expect(screen.getByText("Vesper Prime")).toBeTruthy();
+});

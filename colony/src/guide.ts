@@ -95,19 +95,10 @@ export function useGuide(c: Colony | undefined): Guide {
       const added = ids.filter((id) => !s.done.includes(id));
       return added.length ? { ...s, done: [...s.done, ...added] } : s;
     });
-  const pending = lessons.filter((l) => !saved?.done.includes(l.id));
-  const satisfied = c
-    ? pending
-        .filter((l) => l.done(c) || (!saved && c.ascensions > 0))
-        .map((l) => l.id)
-    : [];
+  const { satisfied, lesson, enabled } = progress(c, saved);
   useEffect(() => {
     if (satisfied.length) complete(...satisfied);
   }, [satisfied.join()]);
-  const open = pending.filter((l) => !satisfied.includes(l.id));
-  const lesson =
-    c && !saved?.off ? open.find((l) => l.when?.(c) ?? true) : undefined;
-  const enabled = !saved?.off && open.length > 0;
   return {
     lesson,
     enabled,
@@ -115,4 +106,21 @@ export function useGuide(c: Colony | undefined): Guide {
     // Turning hints back on replays them; finished steps clear themselves.
     toggle: () => update((s) => (enabled ? { ...s, off: true } : { done: [] })),
   };
+}
+
+function progress(c: Colony | undefined, saved: Saved | undefined) {
+  const pending = lessons.filter((l) => !saved?.done.includes(l.id));
+  const satisfied = c ? completed(pending, c, !saved) : [];
+  const open = pending.filter((l) => !satisfied.includes(l.id));
+  const enabled = !saved?.off && open.length > 0;
+  const lesson = enabled && c ? nextLesson(c, open) : undefined;
+  return { satisfied, lesson, enabled };
+}
+function nextLesson(c: Colony, open: Lesson[]) {
+  return open.find((l) => l.when?.(c) ?? true);
+}
+function completed(pending: Lesson[], c: Colony, fresh: boolean) {
+  return pending
+    .filter((l) => l.done(c) || (fresh && c.ascensions > 0))
+    .map((l) => l.id);
 }

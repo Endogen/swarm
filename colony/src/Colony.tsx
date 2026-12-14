@@ -350,6 +350,181 @@ function Log({ c }: { c: Colony }) {
     </section>
   );
 }
+type SelectGroup = (group: Group) => void;
+function useGoalFocus(
+  select: SelectGroup,
+  set: (order: Order) => void,
+  motion: boolean,
+) {
+  const [highlight, mark] = useState("");
+  function focus(item: Item) {
+    select(item.group);
+    set(1);
+    mark(item.id);
+    requestAnimationFrame(() =>
+      document.getElementById(item.id)?.scrollIntoView({
+        block: "center",
+        behavior: motion ? "smooth" : "instant",
+      }),
+    );
+    setTimeout(() => mark(""), 1600);
+  }
+  return { highlight, focus };
+}
+function lessonTarget(guide: Guide | undefined, group: Group) {
+  // Where the current hint points: a row in some tab, or another page.
+  const lesson = guide?.lesson;
+  const dismiss = () => lesson && guide?.complete(lesson.id);
+  const goal = lesson && catalog.find((x) => x.id === lesson.target);
+  const home: Group | undefined =
+    lesson?.target === "quantity" ? "Units" : goal?.group;
+  const away = lesson && home !== group;
+  return { lesson, dismiss, goal, home, away };
+}
+function GroupTabs({
+  group,
+  select,
+  home,
+}: {
+  group: Group;
+  select: SelectGroup;
+  home?: Group;
+}) {
+  return (
+    <div className="tabs">
+      {(Object.keys(groups) as Group[]).map((key) => {
+        const Icon = groups[key];
+        return (
+          <button
+            key={key}
+            aria-pressed={key === group}
+            onClick={() => select(key)}
+          >
+            <Icon />
+            {t(`group.${key}`)}
+            {home !== group && home === key && (
+              <span className="dot" aria-label={t("hint.badge")} />
+            )}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+function Batch({
+  order,
+  set,
+  guide,
+}: {
+  order: Order;
+  set: (order: Order) => void;
+  guide?: Guide;
+}) {
+  const lesson = guide?.lesson;
+  return (
+    <div
+      className={"quantity" + (lesson?.target === "quantity" ? " guided" : "")}
+      aria-label={t("unit.quantity")}
+    >
+      {([1, 10, 100, "max"] as const).map((n) => (
+        <button
+          key={n}
+          aria-pressed={order === n}
+          onClick={() => {
+            set(n);
+            if (n !== 1) guide?.complete("bulk");
+          }}
+        >
+          {n === "max" ? t("unit.max") : "×" + n}
+        </button>
+      ))}
+    </div>
+  );
+}
+function GuideLink({
+  lesson,
+  home,
+  goal,
+  focus,
+  select,
+  openEvolution,
+  dismiss,
+}: {
+  lesson: Lesson;
+  home?: Group;
+  goal?: Item;
+  focus: (item: Item) => void;
+  select: SelectGroup;
+  openEvolution?: () => void;
+  dismiss: () => void;
+}) {
+  return (
+    <div className="guideStrip">
+      <button
+        onClick={() =>
+          goal ? focus(goal) : home ? select(home) : openEvolution?.()
+        }
+      >
+        <Sparkles />
+        <span>{t(`guide.${lesson.id}`)}</span>{" "}
+        <b>
+          {t("guide.open", {
+            place: t(home ? `group.${home}` : "page.Evolution"),
+          })}
+        </b>
+        <ChevronRight />
+      </button>
+      <button aria-label={t("guide.dismiss")} onClick={dismiss}>
+        <X />
+      </button>
+    </div>
+  );
+}
+function groupItems(c: Colony, group: Group) {
+  return group === "Units"
+    ? visibleUnits(c)
+    : catalog.filter((x) => x.group === group);
+}
+function WorkshopRows({
+  group,
+  order,
+  highlight,
+  lesson,
+  dismiss,
+  ...props
+}: Controls & {
+  group: Group;
+  order: Order;
+  highlight: string;
+  lesson?: Lesson;
+  dismiss: () => void;
+}) {
+  const { c } = props;
+  const items = groupItems(c, group);
+  const tipRow = lesson?.target === "quantity" ? "drone" : lesson?.target;
+  return (
+    <>
+      {items.map((item) => (
+        <div
+          id={item.id}
+          key={item.id}
+          className={highlight === item.id ? "highlight" : ""}
+        >
+          <UnitRow
+            {...props}
+            item={item}
+            order={group === "Units" ? order : 1}
+            tip={
+              lesson &&
+              tipRow === item.id && <Tip lesson={lesson} dismiss={dismiss} />
+            }
+            guided={lesson?.target === item.id}
+          />
+        </div>
+      ))}
+    </>
+  );
+}
 export function Workshop({
   guide,
   openEvolution,
@@ -359,121 +534,27 @@ export function Workshop({
   const { c } = props;
   const [group, select] = useState<Group>("Units");
   const [order, set] = useState<Order>(1);
-  const [highlight, mark] = useState("");
-  function focus(item: Item) {
-    select(item.group);
-    set(1);
-    mark(item.id);
-    requestAnimationFrame(() =>
-      document
-        .getElementById(item.id)
-        ?.scrollIntoView({
-          block: "center",
-          behavior: motion ? "smooth" : "instant",
-        }),
-    );
-    setTimeout(() => mark(""), 1600);
-  }
-  const items =
-    group === "Units"
-      ? visibleUnits(c)
-      : catalog.filter((x) => x.group === group);
-  // Where the current hint points: a row in some tab, or another page.
-  const lesson = guide?.lesson;
-  const dismiss = () => lesson && guide?.complete(lesson.id);
-  const goal = lesson && catalog.find((x) => x.id === lesson.target);
-  const home: Group | undefined =
-    lesson?.target === "quantity" ? "Units" : goal?.group;
-  const away = lesson && home !== group;
-  const tipRow = lesson?.target === "quantity" ? "drone" : lesson?.target;
+  const { focus, highlight } = useGoalFocus(select, set, motion);
+  const { lesson, dismiss, goal, home, away } = lessonTarget(guide, group);
   return (
     <div className="layout">
       <div>
         {!lesson && <NextGoal c={c} focus={focus} />}
         <section className="panel workshop">
           <div className="toolbar">
-            <div className="tabs">
-              {(Object.keys(groups) as Group[]).map((key) => {
-                const Icon = groups[key];
-                return (
-                  <button
-                    key={key}
-                    aria-pressed={key === group}
-                    onClick={() => select(key)}
-                  >
-                    <Icon />
-                    {t(`group.${key}`)}
-                    {away && home === key && (
-                      <span className="dot" aria-label={t("hint.badge")} />
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-            {group === "Units" && (
-              <div
-                className={
-                  "quantity" + (lesson?.target === "quantity" ? " guided" : "")
-                }
-                aria-label={t("unit.quantity")}
-              >
-                {([1, 10, 100, "max"] as const).map((n) => (
-                  <button
-                    key={n}
-                    aria-pressed={order === n}
-                    onClick={() => {
-                      set(n);
-                      if (n !== 1) guide?.complete("bulk");
-                    }}
-                  >
-                    {n === "max" ? t("unit.max") : "×" + n}
-                  </button>
-                ))}
-              </div>
-            )}
+            <GroupTabs {...{ group, select, home }} />
+            {group === "Units" && <Batch {...{ order, set, guide }} />}
           </div>
           {lesson && away && (
-            <div className="guideStrip">
-              <button
-                onClick={() =>
-                  goal ? focus(goal) : home ? select(home) : openEvolution?.()
-                }
-              >
-                <Sparkles />
-                <span>{t(`guide.${lesson.id}`)}</span>{" "}
-                <b>
-                  {t("guide.open", {
-                    place: t(home ? `group.${home}` : "page.Evolution"),
-                  })}
-                </b>
-                <ChevronRight />
-              </button>
-              <button aria-label={t("guide.dismiss")} onClick={dismiss}>
-                <X />
-              </button>
-            </div>
+            <GuideLink
+              {...{ lesson, home, goal, focus, select, openEvolution, dismiss }}
+            />
           )}
-          {items.map((item) => (
-            <div
-              id={item.id}
-              key={item.id}
-              className={highlight === item.id ? "highlight" : ""}
-            >
-              <UnitRow
-                {...props}
-                item={item}
-                order={group === "Units" ? order : 1}
-                tip={
-                  lesson &&
-                  !away &&
-                  tipRow === item.id && (
-                    <Tip lesson={lesson} dismiss={dismiss} />
-                  )
-                }
-                guided={!away && lesson?.target === item.id}
-              />
-            </div>
-          ))}
+          <WorkshopRows
+            {...props}
+            {...{ group, order, highlight, dismiss }}
+            lesson={away ? undefined : lesson}
+          />
         </section>
         <div className="hint">
           <Clock3 />{" "}

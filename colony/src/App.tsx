@@ -164,17 +164,7 @@ function Header({
           })}
         </nav>
         <div className="actions">
-          <button
-            className="icon"
-            aria-label={t("header.sound")}
-            aria-pressed={audio}
-            onClick={() => {
-              if (!audio) chime();
-              toggleAudio();
-            }}
-          >
-            {audio ? <Volume2 /> : <VolumeX />}
-          </button>
+          <SoundButton audio={audio} toggleAudio={toggleAudio} />
           <button
             className="icon"
             aria-label={t("header.settings")}
@@ -288,11 +278,7 @@ export function App() {
     clear,
     rank,
   } = useSession(page === "Leaderboard");
-  const guide = useGuide(c);
-  // Seeing the Evolution page teaches what ascension is.
-  useEffect(() => {
-    if (page === "Evolution") guide.complete("evolution");
-  }, [page]);
+  const { guide, hinted } = usePageGuide(page, c);
   const [modal, open] = useState(false);
   // Text is looked up when rendering, so switching only needs a re-render.
   const [lang, setLang] = useState(language);
@@ -310,7 +296,7 @@ export function App() {
     clear();
   }
   const act = createAction(send, close, audio);
-  if (!player || !c || problem === "error.session")
+  if (!player || !c)
     return (
       <div className="loading">
         <IconAlienFilled />
@@ -323,7 +309,7 @@ export function App() {
     <div className={motion ? "" : "still"}>
       <Header
         {...{ page, go, audio, toggleAudio, open, player }}
-        hinted={guide.lesson?.target === "Evolution" ? "Evolution" : undefined}
+        hinted={hinted}
       />
       <main className="wrap">
         <Alerts offline={offline} error={modal ? "" : error} clear={clear} />
@@ -410,4 +396,37 @@ function createAction(
       if (audio) chime();
     }
   };
+}
+
+function usePageGuide(page: Page, c: Controls["c"] | undefined) {
+  const guide = useGuide(c);
+  // Seeing the Evolution page teaches what ascension is.
+  useEffect(() => {
+    if (page === "Evolution") guide.complete("evolution");
+  }, [page]);
+  const hinted: Page | undefined =
+    guide.lesson?.target === "Evolution" ? "Evolution" : undefined;
+  return { guide, hinted };
+}
+
+function SoundButton({
+  audio,
+  toggleAudio,
+}: {
+  audio: boolean;
+  toggleAudio: () => void;
+}) {
+  return (
+    <button
+      className="icon"
+      aria-label={t("header.sound")}
+      aria-pressed={audio}
+      onClick={() => {
+        if (!audio) chime();
+        toggleAudio();
+      }}
+    >
+      {audio ? <Volume2 /> : <VolumeX />}
+    </button>
+  );
 }

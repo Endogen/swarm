@@ -112,67 +112,7 @@ export function openServer(file: string, options: Options = {}) {
   );
   const insert = db.prepare("INSERT INTO players VALUES(?,?,?,?,?)");
 
-  // Every colony's public state stays in memory, updated on each save, so
-  // ranking never re-reads or re-parses the database.
-  const colonies = new Map<string, Standing>();
-  for (const row of db.prepare("SELECT id,name,state FROM players").all()) {
-    const colony: Colony = JSON.parse(String(row.state));
-    colonies.set(
-      String(row.id),
-      standing({ id: String(row.id), name: String(row.name), colony }),
-    );
-  }
-  const remember = (p: Player) => colonies.set(p.id, standing(p));
-
-  const project = (s: Standing, now: number): Row =>
-    stats(
-      standing({
-        id: s.id,
-        name: s.name,
-        colony: advance({ ...s, log: [] }, now),
-      }),
-    );
-  // Small servers rebuild in one go. Larger ones rebuild in slices between
-  // requests and keep serving the previous standings until the new set is
-  // complete, so the event loop never stalls for long.
-  const slice = 2000;
-  let current: Standings | undefined;
-  let building = false;
-  function rebuild() {
-    const now = Date.now();
-    const list = [...colonies.values()];
-    if (!current || list.length <= slice) {
-      current = { at: now, rows: list.map((s) => project(s, now)), sorted: {} };
-      return;
-    }
-    building = true;
-    const rows: Row[] = [];
-    const step = () => {
-      const end = Math.min(list.length, rows.length + slice);
-      for (let i = rows.length; i < end; i++) rows.push(project(list[i], now));
-      if (rows.length < list.length) return void setImmediate(step);
-      current = { at: now, rows, sorted: {} };
-      building = false;
-    };
-    setImmediate(step);
-  }
-  function standings() {
-    if (!current || (!building && Date.now() - current.at >= refreshMs))
-      rebuild();
-    return current!;
-  }
-  function ranked(metric: Metric) {
-    const s = standings();
-    let order = s.sorted[metric];
-    if (!order) {
-      const rows = s.rows.slice().sort(byMetric(metric));
-      order = { rows, rank: new Map(rows.map((r, i) => [r.id, i + 1])) };
-      s.sorted[metric] = order;
-    }
-    return order;
-  }
-  const rankOf = (id: string) => ranked("harvest").rank.get(id) ?? 0;
-
+  const { colonies, ranked, rankOf, remember } = createRankings(db, refreshMs);
   function register(res: Response) {
     const token = randomBytes(32).toString("hex");
     const id = randomUUID();
@@ -197,25 +137,7 @@ export function openServer(file: string, options: Options = {}) {
     }
   }
 
-  const app = express();
-  app.use(
-    helmet({
-      strictTransportSecurity: process.env.SECURE_COOKIE === "1" ? {} : false,
-      contentSecurityPolicy: { directives: { upgradeInsecureRequests: null } },
-    }),
-  );
-  // express-rate-limit logs a warning when X-Forwarded-For arrives untrusted.
-  if (process.env.TRUST_PROXY) app.set("trust proxy", process.env.TRUST_PROXY);
-  app.use(compression());
-  app.use(
-    express.static("dist", {
-      setHeaders(res, path) {
-        // Vite fingerprints everything under assets/, so it never changes.
-        if (/[\\/]assets[\\/]/.test(path))
-          res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
-      },
-    }),
-  );
+  const app = createApp();
   const signup = rateLimit({
     windowMs: 3600000,
     limit: options.signupsPerHour ?? 30,
@@ -253,15 +175,7 @@ export function openServer(file: string, options: Options = {}) {
   };
   app.route("/api/session").get(session).post(session);
   app.get("/api/board", (req, res) => {
-    const metric = (
-      typeof req.query.metric === "string" &&
-      Object.hasOwn(metrics, req.query.metric)
-        ? req.query.metric
-        : "harvest"
-    ) as Metric;
-    const limit = Math.min(100, Math.max(1, Number(req.query.limit) || 50));
-    const query =
-      typeof req.query.q === "string" ? req.query.q.trim().toLowerCase() : "";
+    const { metric, query, limit } = boardParams(req);
     const { rows, rank } = ranked(metric);
     const page: BoardRow[] = [];
     for (let i = 0; i < rows.length && page.length < limit; i++)
@@ -317,18 +231,133 @@ export function openServer(file: string, options: Options = {}) {
     remember(player);
     res.json({ ...player, rank: rankOf(player.id) });
   });
-  app.use((err: Error, req: Request, res: Response, _next: NextFunction) => {
-    // Keep the 4xx status assigned by the request parser (invalid JSON,
-    // oversized body, unsupported encoding). Never echo the original body.
-    if (
-      "status" in err &&
-      typeof err.status === "number" &&
-      err.status >= 400 &&
-      err.status < 500
-    )
-      return res.status(err.status).json({ error: "Invalid action" });
-    console.error(req.path, err.message);
-    res.sendStatus(500);
-  });
+  app.use(handleError);
   return { app, db };
+}
+
+function boardParams(req: Request) {
+  const metric = (
+    typeof req.query.metric === "string" &&
+    Object.hasOwn(metrics, req.query.metric)
+      ? req.query.metric
+      : "harvest"
+  ) as Metric;
+  const limit = Math.min(100, Math.max(1, Number(req.query.limit) || 50));
+  const query =
+    typeof req.query.q === "string" ? req.query.q.trim().toLowerCase() : "";
+  return { metric, query, limit };
+}
+function handleError(
+  err: Error,
+  req: Request,
+  res: Response,
+  _next: NextFunction,
+) {
+  // Keep the 4xx status assigned by the request parser (invalid JSON,
+  // oversized body, unsupported encoding). Never echo the original body.
+  if (
+    "status" in err &&
+    typeof err.status === "number" &&
+    err.status >= 400 &&
+    err.status < 500
+  )
+    return res.status(err.status).json({ error: "Invalid action" });
+  console.error(req.path, err.message);
+  res.sendStatus(500);
+}
+
+function createRankings(db: DatabaseSync, refreshMs: number) {
+  const colonies = loadColonies(db);
+  const remember = (p: Player) => colonies.set(p.id, standing(p));
+
+  const project = (s: Standing, now: number): Row =>
+    stats(
+      standing({
+        id: s.id,
+        name: s.name,
+        colony: advance({ ...s, log: [] }, now),
+      }),
+    );
+  // Small servers rebuild in one go. Larger ones rebuild in slices between
+  // requests and keep serving the previous standings until the new set is
+  // complete, so the event loop never stalls for long.
+  const slice = 2000;
+  let current: Standings | undefined;
+  let building = false;
+  function rebuild() {
+    const now = Date.now();
+    const list = [...colonies.values()];
+    if (!current || list.length <= slice) {
+      current = { at: now, rows: list.map((s) => project(s, now)), sorted: {} };
+      return;
+    }
+    building = true;
+    const rows: Row[] = [];
+    const step = () => {
+      const end = Math.min(list.length, rows.length + slice);
+      for (let i = rows.length; i < end; i++) rows.push(project(list[i], now));
+      if (rows.length < list.length) return void setImmediate(step);
+      current = { at: now, rows, sorted: {} };
+      building = false;
+    };
+    setImmediate(step);
+  }
+  function needsRefresh(s: Standings) {
+    return !building && Date.now() - s.at >= refreshMs;
+  }
+  function standings() {
+    if (!current || needsRefresh(current)) rebuild();
+    return current!;
+  }
+  const ranked = (metric: Metric) => sortStandings(standings(), metric);
+  const rankOf = (id: string) => ranked("harvest").rank.get(id) ?? 0;
+
+  return { colonies, ranked, rankOf, remember };
+}
+
+function createApp() {
+  const app = express();
+  app.use(
+    helmet({
+      strictTransportSecurity: process.env.SECURE_COOKIE === "1" ? {} : false,
+      contentSecurityPolicy: { directives: { upgradeInsecureRequests: null } },
+    }),
+  );
+  // express-rate-limit logs a warning when X-Forwarded-For arrives untrusted.
+  if (process.env.TRUST_PROXY) app.set("trust proxy", process.env.TRUST_PROXY);
+  app.use(compression());
+  app.use(
+    express.static("dist", {
+      setHeaders(res, path) {
+        // Vite fingerprints everything under assets/, so it never changes.
+        if (/[\\/]assets[\\/]/.test(path))
+          res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+      },
+    }),
+  );
+  return app;
+}
+
+function loadColonies(db: DatabaseSync) {
+  // Every colony's public state stays in memory, updated on each save, so
+  // ranking never re-reads or re-parses the database.
+  const colonies = new Map<string, Standing>();
+  for (const row of db.prepare("SELECT id,name,state FROM players").all()) {
+    const colony: Colony = JSON.parse(String(row.state));
+    colonies.set(
+      String(row.id),
+      standing({ id: String(row.id), name: String(row.name), colony }),
+    );
+  }
+  return colonies;
+}
+
+function sortStandings(s: Standings, metric: Metric) {
+  let order = s.sorted[metric];
+  if (!order) {
+    const rows = s.rows.slice().sort(byMetric(metric));
+    order = { rows, rank: new Map(rows.map((r, i) => [r.id, i + 1])) };
+    s.sorted[metric] = order;
+  }
+  return order;
 }

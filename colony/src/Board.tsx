@@ -126,6 +126,60 @@ function Measure({ value, other }: { value: number; other: number }) {
     </b>
   );
 }
+function BoardStats({ page, sort }: { page?: BoardPage; sort: Metric }) {
+  const { you, leader, total } = page ?? {};
+  return (
+    <div className="panel stats">
+      <div>
+        <Trophy />
+        {t("board.yourRank", { metric: inSentence(t(`metric.${sort}`)) })}
+        <strong>{you ? "#" + you.rank : "–"}</strong>
+      </div>
+      <div>
+        <UsersRound />
+        {t("board.players")}
+        <strong>{total === undefined ? "–" : format(total)}</strong>
+      </div>
+      <div>
+        <ChartNoAxesColumn />
+        {t("board.gap")}
+        <strong>{you && leader ? brief(leader[sort] - you[sort]) : "–"}</strong>
+      </div>
+    </div>
+  );
+}
+function visibleRows(page: BoardPage | undefined, search: string) {
+  const you = page?.you;
+  const matches = page?.rows.slice() ?? [];
+  // Keep your own row visible below the top of the board.
+  if (you && !search.trim() && !matches.some((p) => p.id === you.id))
+    matches.push(you);
+  return matches;
+}
+function BoardNotice({
+  page,
+  failed,
+  id,
+}: {
+  page?: BoardPage;
+  failed: boolean;
+  id: string;
+}) {
+  if (failed) return <p role="alert">{t("error.connection")}</p>;
+  if (!page) return <p>{t("board.loading")}</p>;
+  const { total, you } = page;
+  return (
+    <>
+      {!page.rows.length && <p>{t("board.noMatch")}</p>}
+      {total === 1 && you?.id === id && (
+        <div className="empty">
+          <Art id="drone" />
+          {t("board.alone")}
+        </div>
+      )}
+    </>
+  );
+}
 export function Board({ id }: { id: string }) {
   const [sort, set] = useState<Metric>("harvest");
   const [search, find] = useState("");
@@ -139,12 +193,9 @@ export function Board({ id }: { id: string }) {
     search ? 250 : 0,
   );
   const page = result?.data;
-  const { you, leader, total } = page ?? {};
+
   const columns = [sort, ...keys.filter((k) => k !== sort)];
-  const matches = page?.rows.slice() ?? [];
-  // Keep your own row visible below the top of the board.
-  if (you && !search.trim() && !matches.some((p) => p.id === id))
-    matches.push(you);
+  const matches = visibleRows(page, search);
   return (
     <section className="board">
       <div className="title">
@@ -152,25 +203,7 @@ export function Board({ id }: { id: string }) {
         <span className="live">{t("board.live")}</span>
       </div>
       <p>{t("board.intro")}</p>
-      <div className="panel stats">
-        <div>
-          <Trophy />
-          {t("board.yourRank", { metric: inSentence(t(`metric.${sort}`)) })}
-          <strong>{you ? "#" + you.rank : "–"}</strong>
-        </div>
-        <div>
-          <UsersRound />
-          {t("board.players")}
-          <strong>{total === undefined ? "–" : format(total)}</strong>
-        </div>
-        <div>
-          <ChartNoAxesColumn />
-          {t("board.gap")}
-          <strong>
-            {you && leader ? brief(leader[sort] - you[sort]) : "–"}
-          </strong>
-        </div>
-      </div>
+      <BoardStats {...{ page, sort }} />
       <div className="panel">
         <div className="tools">
           <label>
@@ -213,19 +246,7 @@ export function Board({ id }: { id: string }) {
             <Rows {...{ matches, sort, id, select, columns }} />
           </table>
         </div>
-        {!page &&
-          (result ? (
-            <p role="alert">{t("error.connection")}</p>
-          ) : (
-            <p>{t("board.loading")}</p>
-          ))}
-        {page && !matches.length && <p>{t("board.noMatch")}</p>}
-        {total === 1 && you?.id === id && (
-          <div className="empty">
-            <Art id="drone" />
-            {t("board.alone")}
-          </div>
-        )}
+        <BoardNotice page={page} failed={!!result && !page} id={id} />
       </div>
       {target && (
         <Comparison id={id} target={target} close={() => select("")} />
