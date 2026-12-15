@@ -1,6 +1,4 @@
 /node_modules
-/dist
-/.tmp
 /*.log
 /colony/node_modules/
 /colony/dist/

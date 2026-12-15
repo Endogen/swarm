@@ -86,3 +86,12 @@
 
 - Fetched main, checked the active worktree and searched for workflow dependencies and required checks. Only swarmsim/swarm could run the publishing job. GitHub skipped the last five runs on this fork.
 - Removed the unused website publishing workflow. Verified that only ci.yml and pages.yml remain, ran actionlint and confirmed both workflows, the Dockerfile and Compose configuration were unchanged.
+
+## Remove unused upstream applications and tooling · 2026-12-15
+
+- Fetched main at fb23d44, checked the working tree and traced the Docker, npm, GitHub Actions and game imports. Preserved GPLv3, credits and a link to the original data. Confirmed no untracked work inside the legacy directories.
+- Built and tested the original solo and ranked editions. Saved the complete game catalog, starting conditions, Max quotes, a day of production, an eight-ascension backup and a disposable two-player SQLite database. Reproduced the missing spreadsheet dependency in an isolated copy.
+- Extracted just the 20 worker and 11 scout tiers and the starting stock. Compared every export directly with the old loader and checked the serialized simulation results. Added tests for tier order, costs and outputs. All three catalog mutations were caught.
+- Removed the classic CoffeeScript and TypeScript applications, obsolete tables package, classic Dockerfile, Yarn scripts and lockfiles, classic-only development container, stale editor exclusions and old setup guides. Simplified Docker copies and ignore rules, and updated the README. The tracked file count went from 494 to 52.
+- Passed 39 Node and 46 UI tests, both production builds, TypeScript, coverage, formatting, actionlint and Compose validation. Peak crapper score was 9.8 and dryer found no duplication at 0.8. The solo entry bundle fell from 490.74 to 284.15 kB before compression.
+- Tested backup, cancellation, restore, reset, two-tab refresh and reload in Chrome. Corrected the compatibility check to wait for the restored player in the game header before reloading. The old solo backup retained all stocks and ascensions. Tested the new Docker image with the old test database and cookies, verified ranks and comparisons, restarted it and checked a new purchase and reload in two browser profiles. Used isolated data throughout.

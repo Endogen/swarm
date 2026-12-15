@@ -1,6 +1,6 @@
 # Swarm · Vesper Prime
 
-[Play single player](https://endogen.github.io/swarm/) or run a ranked multiplayer server with Docker. Both editions of this GPLv3 fork of [Swarm Simulator](https://github.com/swarmsim/swarm) use the same unit spreadsheet, React interface and simulation.
+[Play single player](https://endogen.github.io/swarm/) or run a ranked multiplayer server with Docker. Both editions of this GPLv3 fork of [Swarm Simulator](https://github.com/swarmsim/swarm) use the same unit catalog, React interface and simulation.
 
 ![Vesper Prime](colony/public/vesper.webp)
 
@@ -40,7 +40,7 @@ npm test
 npm start
 ```
 
-The start command builds the frontend and serves it with the API on [127.0.0.1:2015](http://127.0.0.1:2015). Rebuild with `npm run build` and refresh after client changes. Restart for server changes. The ranked dependencies and lockfile are in [colony](colony). The root also retains classic development tools.
+The start command builds the frontend and serves it with the API on [127.0.0.1:2015](http://127.0.0.1:2015). Rebuild with `npm run build` and refresh after client changes. Restart for server changes. Both editions use the dependencies and npm lockfile in [colony](colony).
 
 ## Start a swarm
 
@@ -78,8 +78,8 @@ The static output goes to `colony/dist-solo` with the project base path `/swarm/
 
 ## Scope and credits
 
-Both editions use all 20 worker tiers and 11 territory tiers from [the original tables](tables/src/spreadsheet/original-data.json). They call meat biomass and share objectives, structures, upgrades and ascension rules. Neither edition imports classic saves. Classic achievements, spells, mutations, purchases and external account services remain in the original code.
-
-See the [classic project notes](CLASSIC.md), [classic development instructions](CONTRIBUTING.md) and [work log](WORKLOG.md). The original AngularJS and CoffeeScript app is preserved under `swarmsim-coffee` with `Dockerfile.classic` and the `classic:*` scripts.
+The [shared catalog](colony/game/catalog.ts) contains all 20 worker tiers, 11 territory tiers and starting resources from the [original Swarm Simulator data](https://github.com/Endogen/swarm/blob/52bb61d04d71d8f75884d814424097e500f7d25c/tables/src/spreadsheet/original-data.json). Both editions call meat biomass and share objectives, structures, upgrades and ascension rules. Neither edition imports classic saves.
 
 Original game by Evan Rosson and contributors. Distributed under [GPLv3](LICENSE). The new scene and texture atlas use original generated artwork. Fonts are Inter and Space Grotesk from Fontsource. Icons are from Tabler and Lucide.
+
+See the [work log](WORKLOG.md) for changes and verification.
