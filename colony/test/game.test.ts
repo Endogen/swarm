@@ -137,3 +137,25 @@ test("an empty max order previews one unit but cannot spend a revision", () => {
   assert.equal(quote(c, "drone", 1).canBuy, false);
   assert.equal(quote(c, "drone", 2).canBuy, true);
 });
+test("an exact batch price buys the full batch even when division rounds down", () => {
+  const c = start(0);
+  Object.assign(c.stock, { meat: 8.4729e22, pantheon2: 3e14 });
+  const batch = quote(c, "pantheon3", 3);
+  assert.equal(batch.cost.meat, c.stock.meat);
+  assert.equal(batch.canBuy, true);
+  assert.equal(buy(c, "pantheon3", "max").stock.pantheon3, 3);
+});
+test("rounding cannot authorize a batch above the biomass balance", () => {
+  const c = start(0);
+  Object.assign(c.stock, { meat: 2.8243e23, pantheon2: 1e15 });
+  assert.ok(quote(c, "pantheon3", 10).cost.meat > c.stock.meat);
+  assert.throws(() => buy(c, "pantheon3", 10), /Insufficient resources/);
+  assert.equal(buy(c, "pantheon3", "max").stock.pantheon3, 9);
+});
+test("Max stays affordable even when subtracting one unit would round away", () => {
+  const c = start(0);
+  Object.assign(c.stock, { meat: 4.6999999999999994e24, larva: 1e25 });
+  const batch = quote(c, "drone", "max");
+  assert.ok(batch.cost.meat <= c.stock.meat);
+  assert.equal(batch.quantity, 4.699999999999999e23);
+});

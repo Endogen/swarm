@@ -88,13 +88,21 @@ function lookup(id: string) {
   if (!item) throw new Error("Unknown item");
   return item;
 }
+function affordable(balance: number, price: number) {
+  const count = Math.floor(balance / price);
+  // Division can round across a batch boundary. Check the actual debit.
+  // Above the safe integer range, step by one representable count.
+  const step = Math.max(1, count * (Number.EPSILON / 2));
+  if (count * price > balance) return count - step;
+  return (count + step) * price <= balance ? count + step : count;
+}
 export function quote(c: Colony, id: string, order: Order) {
   const item = lookup(id);
   const flat = item.group === "Units";
   const factor = flat ? 1 : 4 ** c.stock[id];
   const entries = Object.entries(item.cost);
   const available = Math.min(
-    ...entries.map(([key, n]) => Math.floor(c.stock[key] / (n * factor))),
+    ...entries.map(([key, n]) => affordable(c.stock[key], n * factor)),
   );
   const max = flat
     ? Math.min(limit - c.stock[id], available)
