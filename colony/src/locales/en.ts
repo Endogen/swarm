@@ -37,6 +37,10 @@ export const en = {
   "backup.file": "Save file",
   "backup.cancel": "Cancel",
   "backup.replace": "Replace save",
+  "reset.action": "Reset save",
+  "reset.warning":
+    "This will permanently delete {name}’s colony in this browser, including all ascensions, and start a new game. Export your save first if you want to keep it.",
+  "reset.confirm": "Delete and restart",
   "backup.warning":
     "Importing replaces the colony in this browser. Export your current save first if you want to keep it.",
   "backup.invalid":

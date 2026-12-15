@@ -6,6 +6,7 @@ import { IconHexagons } from "@tabler/icons-react";
 import {
   ChevronDown,
   Settings2,
+  Trash2,
   Dna,
   Trophy,
   Volume2,
@@ -270,6 +271,51 @@ function Content({
     </>
   );
 }
+function ResetSave({
+  game,
+  name,
+  onReset,
+}: {
+  game: Game;
+  name: string;
+  onReset: () => void;
+}) {
+  const [confirm, setConfirm] = useState(false);
+  if (!solo || !("reset" in game)) return null;
+  return (
+    <div className="resetSave">
+      {confirm ? (
+        <>
+          <p id="reset-warning">{t("reset.warning", { name })}</p>
+          <div className="saveButtons">
+            <button
+              autoFocus
+              aria-describedby="reset-warning"
+              disabled={game.busy}
+              onClick={() => setConfirm(false)}
+            >
+              {t("backup.cancel")}
+            </button>
+            <button
+              className="primary"
+              aria-describedby="reset-warning"
+              disabled={game.busy}
+              onClick={async () => {
+                if (await game.reset()) onReset();
+              }}
+            >
+              {t("reset.confirm")}
+            </button>
+          </div>
+        </>
+      ) : (
+        <button disabled={game.busy} onClick={() => setConfirm(true)}>
+          <Trash2 /> {t("reset.action")}
+        </button>
+      )}
+    </div>
+  );
+}
 function ProfileSettings({
   game,
   player,
@@ -411,6 +457,15 @@ export function App() {
               onChange={guide.toggle}
             />
           </label>
+          <ResetSave
+            key={player.id + ":" + player.version}
+            game={game}
+            name={player.name}
+            onReset={() => {
+              go("Colony");
+              close();
+            }}
+          />
         </Modal>
       )}
     </div>

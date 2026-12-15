@@ -97,6 +97,7 @@ export function useSolo() {
     colony,
     send,
     restore: (backup: Backup) => send({ type: "restore", backup }),
+    reset: () => send({ type: "reset" }),
     busy,
     problem,
     clear,

@@ -138,6 +138,7 @@ it("plays from a server session through hatching, navigation and settings", asyn
   press("Settings");
   expect(screen.queryByText("Export save")).toBeNull();
   expect(screen.queryByText("Import save")).toBeNull();
+  expect(screen.queryByText("Reset save")).toBeNull();
   press("Save name");
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 });

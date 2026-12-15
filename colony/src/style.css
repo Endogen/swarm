@@ -713,6 +713,34 @@ h3 span {
 .saveTransfer {
   margin-bottom: 24px;
 }
+.resetSave {
+  border-top: 1px solid var(--border);
+  padding-top: 12px;
+}
+.resetSave > button {
+  /* Keep the trigger and destructive action in disjoint columns, even on phones. */
+  max-width: calc((100% - 10px) / 2);
+  text-align: left;
+  min-height: 40px;
+  color: #ffacaa;
+}
+.resetSave > button:hover:not(:disabled) {
+  color: #ffd2d1;
+}
+.resetSave p {
+  margin: 0 0 14px;
+  color: #ffc1bf;
+  line-height: 1.5;
+}
+.resetSave .saveButtons {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.resetSave .primary:not(:disabled) {
+  background: #ff9997;
+  color: #300e11;
+  box-shadow: none;
+  padding-inline: 8px;
+}
 .saveButtons {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 185px), 1fr));

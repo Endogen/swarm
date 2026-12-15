@@ -38,6 +38,10 @@ export const de: Record<Key, string> = {
   "backup.file": "Spielstanddatei",
   "backup.cancel": "Abbrechen",
   "backup.replace": "Spielstand ersetzen",
+  "reset.action": "Spielstand zurücksetzen",
+  "reset.warning":
+    "Du löschst die Kolonie von {name} in diesem Browser endgültig, einschließlich aller Aufstiege, und beginnst von vorn. Exportiere zuerst deinen Spielstand, wenn du ihn behalten möchtest.",
+  "reset.confirm": "Löschen und neu starten",
   "backup.warning":
     "Der Import ersetzt die Kolonie in diesem Browser. Exportiere zuerst deinen aktuellen Spielstand, wenn du ihn behalten möchtest.",
   "backup.invalid":

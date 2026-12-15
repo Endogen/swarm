@@ -269,3 +269,70 @@ it("retains a backup preview on write failure and discards it when another tab s
   await screen.findByText("Import save");
   expect(screen.queryByText("Replace save")).toBeNull();
 });
+it("requires confirmation to reset, preserves preferences and returns to a new colony", async () => {
+  const view = render(<App />);
+  await screen.findByText("Vesper Prime");
+  press("Hatch 1 Drone");
+  await screen.findByText("Hatched 1 drone");
+  press("Evolution");
+  press("Settings");
+  fireEvent.click(screen.getByLabelText("Beginner hints"));
+  const original = localStorage.getItem(saveKey);
+  expect(screen.queryByText("Delete and restart")).toBeNull();
+  press("Reset save");
+  expect(screen.getByText(/permanently delete/i).textContent).toContain("Nova");
+  expect(document.activeElement).toBe(screen.getByText("Cancel"));
+  expect(localStorage.getItem(saveKey)).toBe(original);
+  press("Cancel");
+  expect(screen.queryByText("Delete and restart")).toBeNull();
+  expect(localStorage.getItem(saveKey)).toBe(original);
+  press("Reset save");
+  press("Close");
+  expect(localStorage.getItem(saveKey)).toBe(original);
+  press("Settings");
+  press("Reset save");
+  press("Delete and restart");
+  await screen.findByRole("heading", { name: "Drone 0" });
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(screen.queryByText("Hatched 1 drone")).toBeNull();
+  view.unmount();
+  render(<App />);
+  await screen.findByRole("heading", { name: "Drone 0" });
+  press("Settings");
+  expect(
+    screen.getByLabelText<HTMLInputElement>("Beginner hints").checked,
+  ).toBe(false);
+});
+it("withdraws a pending reset if another tab updates the save", async () => {
+  setLanguage("de");
+  render(<App />);
+  await screen.findByText("Vesper Prime");
+  press("Einstellungen");
+  press("Spielstand zurücksetzen");
+  expect(screen.getByText("Löschen und neu starten")).toBeTruthy();
+  const updated = JSON.stringify({
+    ...JSON.parse(localStorage.getItem(saveKey)!),
+    version: 1,
+  });
+  localStorage.setItem(saveKey, updated);
+  fireEvent(window, new StorageEvent("storage", { key: saveKey }));
+  await screen.findByText("Spielstand zurücksetzen");
+  expect(screen.queryByText("Löschen und neu starten")).toBeNull();
+  expect(localStorage.getItem(saveKey)).toBe(updated);
+});
+it("keeps the existing game and settings open if reset fails", async () => {
+  render(<App />);
+  await screen.findByText("Vesper Prime");
+  press("Settings");
+  const original = localStorage.getItem(saveKey);
+  press("Reset save");
+  vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+    throw new DOMException("full", "QuotaExceededError");
+  });
+  press("Delete and restart");
+  expect((await screen.findByRole("alert")).textContent).toContain(
+    "Could not save",
+  );
+  expect(localStorage.getItem(saveKey)).toBe(original);
+  expect(screen.getByText("Cancel")).toBeTruthy();
+});
