@@ -665,17 +665,46 @@ it("ignores an older revision delivered after a successful purchase", async () =
   expect(screen.getByText("Hatched 1 drone")).toBeTruthy();
 });
 it("never displays another session's rank as yours between polls", async () => {
-  vi.stubGlobal("fetch", async (path: string) => {
-    const page = backend([me, other], path);
-    return Response.json({
-      ...page,
-      you: page.rows.find((p) => p.id === other.id),
-    });
-  });
-  render(<Board id={me.id} />);
+  vi.stubGlobal("fetch", async (path: string) =>
+    Response.json(backend([me, other], path)),
+  );
+  render(<Board id={other.id} />);
   await waitFor(() =>
     expect(screen.queryByText("Loading standings…")).toBeNull(),
   );
-  expect(screen.queryByText("#2")).toBeNull();
+  expect(screen.queryByText("#1")).toBeNull();
   expect(screen.queryByText(/Reload/)).toBeTruthy();
+});
+it("projects production between polls and resumes syncing after a hidden tab wakes", async () => {
+  vi.useFakeTimers();
+  vi.stubGlobal("matchMedia", () => ({ matches: true }));
+  const colony = buy(start(0), "drone", 3);
+  const fetch = vi.fn(async () =>
+    Response.json({
+      id: "a",
+      name: "Orion",
+      colony,
+      version: 1,
+    }),
+  );
+  vi.stubGlobal("fetch", fetch);
+  const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(false);
+  const { container } = render(<App />);
+  const time = (ms: number) =>
+    act(async () => {
+      await vi.advanceTimersByTimeAsync(ms);
+    });
+  await time(1250);
+  const biomass = () =>
+    container.querySelector(".resource.meat strong")?.textContent;
+  expect(biomass()).toBe("8");
+  hidden.mockReturnValue(true);
+  await time(5000);
+  expect(biomass()).toBe("8");
+  expect(fetch).toHaveBeenCalledTimes(1);
+  hidden.mockReturnValue(false);
+  await act(async () => {
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  expect(fetch).toHaveBeenCalledTimes(2);
 });

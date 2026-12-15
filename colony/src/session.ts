@@ -34,7 +34,7 @@ async function failure(response: Response): Promise<Key> {
   return "error.connection";
 }
 export function useSession(showBoard: boolean) {
-  const { rank, snapshot, latest, accept } = useSnapshot();
+  const { rank, snapshot, load, accept } = useSnapshot();
   const pending = useRef(false);
   const [problem, setProblem] = useState<Key>();
   const expired = problem === "error.session";
@@ -43,13 +43,11 @@ export function useSession(showBoard: boolean) {
   function report(next?: Key) {
     setProblem((current) => (current === "error.session" ? current : next));
   }
-  const [, tick] = useState(0);
   async function refresh() {
     if (pending.current) return;
     pending.current = true;
     try {
-      // One request per poll: the session response carries the server rank.
-      accept(await request("session", latest.current ? undefined : {}));
+      await load();
       report();
     } catch (e) {
       report(e instanceof RequestError ? e.key : "loading.offline");
@@ -57,15 +55,14 @@ export function useSession(showBoard: boolean) {
       pending.current = false;
     }
   }
-  usePolling(showBoard, expired, refresh, tick);
-  const { send, busy, error, clear } = useOrders(
-    snapshot?.player,
-    accept,
-    (key) => (key === "error.session" ? report(key) : void refresh()),
+  usePolling(showBoard, expired, refresh);
+  const player = expired ? undefined : snapshot?.player;
+  const { send, busy, error, clear } = useOrders(player, accept, (key) =>
+    key === "error.session" ? report(key) : void refresh(),
   );
   const colony = snapshot && project(snapshot.player, snapshot.received);
   return {
-    player: expired ? undefined : snapshot?.player,
+    player,
     rank,
     colony,
     send,
@@ -81,8 +78,8 @@ function usePolling(
   showBoard: boolean,
   expired: boolean,
   refresh: () => Promise<void>,
-  tick: React.Dispatch<React.SetStateAction<number>>,
 ) {
+  const [, tick] = useState(0);
   useEffect(() => {
     if (expired) return;
     void refresh();
@@ -169,5 +166,9 @@ function useSnapshot() {
     latest.current = player;
     setSnapshot({ player, received: performance.now() });
   }
-  return { rank, snapshot, latest, accept };
+  async function load() {
+    // Only the first request can register a colony. Later polls are read-only.
+    accept(await request("session", latest.current ? undefined : {}));
+  }
+  return { rank, snapshot, load, accept };
 }
