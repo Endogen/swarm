@@ -2,7 +2,7 @@
 
 [Play single player](https://endogen.github.io/swarm/) or run a ranked multiplayer server with Docker. Both editions of this GPLv3 fork of [Swarm Simulator](https://github.com/swarmsim/swarm) use the same unit catalog, React interface and simulation.
 
-![Vesper Prime](colony/public/vesper.webp)
+![Vesper Prime](public/vesper.webp)
 
 ## Single player
 
@@ -35,12 +35,12 @@ Open [the colony](http://localhost:2015). To choose another host port, set `PORT
 For local development with Node.js 24.12 or later and npm, run the following commands at the root.
 
 ```sh
-npm ci --prefix colony
+npm ci
 npm test
 npm start
 ```
 
-The start command builds the frontend and serves it with the API on [127.0.0.1:2015](http://127.0.0.1:2015). Rebuild with `npm run build` and refresh after client changes. Restart for server changes. Both editions use the dependencies and npm lockfile in [colony](colony).
+The start command builds the frontend and serves it with the API on [127.0.0.1:2015](http://127.0.0.1:2015). Rebuild with `npm run build` and refresh after client changes. Restart for server changes. Both editions share the root [package.json](package.json) and [lockfile](package-lock.json).
 
 ## Start a swarm
 
@@ -49,7 +49,7 @@ The start command builds the frontend and serves it with the API on [127.0.0.1:2
 3. Hatch swarmlings for territory. Structures increase larva production and generate energy. Upgrades multiply output. Ascend at 1,000 energy to reset the colony and double production permanently.
 4. Open Settings to set your public name, language, sound, animations and beginner hints. Short hints teach the basics during play and stop once you have learned them. The game also works with reduced motion and without WebGL.
 
-The game is available in English and German. It follows the browser's preferred languages and falls back to English. A language chosen in Settings is saved in the browser and takes precedence. To add a language, copy [colony/src/locales/de.ts](colony/src/locales/de.ts), translate it and register it in [colony/src/i18n.ts](colony/src/i18n.ts). The type check reports missing keys.
+The game is available in English and German. It follows the browser's preferred languages and falls back to English. A language chosen in Settings is saved in the browser and takes precedence. To add a language, copy [src/locales/de.ts](src/locales/de.ts), translate it and register it in [src/i18n.ts](src/i18n.ts). The type check reports missing keys.
 
 ## Compare players in multiplayer
 
@@ -59,17 +59,19 @@ A new browser profile creates a new colony on its first visit. The server stores
 
 ## Build and publish single player
 
-After installing the colony dependencies, run the following at the repository root.
+After running `npm ci`, build the static site from the repository root.
 
 ```sh
-npm run build:solo --prefix colony
+npm run build:solo
 ```
 
-The static output goes to `colony/dist-solo` with the project base path `/swarm/`. Serve that directory at `/swarm/` over HTTPS or localhost. The [Pages workflow](.github/workflows/pages.yml) tests and publishes this directory on pushes to `main` in `Endogen/swarm`. You can also run it manually from Actions. The default `npm run build`, `npm start` and Docker commands still build or serve ranked multiplayer using `colony/dist`.
+The static output goes to `dist-solo` with the project base path `/swarm/`. Serve that directory at `/swarm/` over HTTPS or localhost. The [Pages workflow](.github/workflows/pages.yml) tests and publishes this directory on pushes to `main` in `Endogen/swarm`. You can also run it manually from Actions. The default `npm run build`, `npm start` and Docker commands still build or serve ranked multiplayer using `dist`.
 
 ## Run a server
 
-- Use one Node process per database. For direct Node hosting, `HOST` defaults to loopback, `PORT` to 2015 and `DATA_DIR` to `colony/data` when launched from the root scripts. Compose listens on all interfaces by default.
+**Upgrading an existing server** — Compose reuses the `colonies` volume automatically. For a custom Docker mount, use `/app/data` as the container path. For a direct Node installation using the previous default location, stop the old server and move the entire `colony/data` directory to `data` at the repository root before starting the new version. If you already set `DATA_DIR`, keep it pointed at the same database directory.
+
+- Use one Node process per database. For direct Node hosting, `HOST` defaults to loopback, `PORT` to 2015 and `DATA_DIR` to `data` when launched from the root scripts. Compose listens on all interfaces by default.
 - Put public deployments behind HTTPS and set `SECURE_COOKIE=1`. Set `TRUST_PROXY` to your trusted proxy address or subnet when applicable. Leave it unset for direct connections. Rate limits use the client IP. Behind a proxy without `TRUST_PROXY`, every player shares one limit of 600 requests per minute, enough for only about 25 players.
 - Back up the data directory with the service stopped, or use SQLite's online backup facility. Avoid removing the Docker volume when upgrading.
 - Game actions use a revision check. The server computes production and costs from elapsed server time and rejects stale or unaffordable actions. Clients cannot post a score. Guest players can create multiple colonies, up to 30 new colonies per IP per hour.
@@ -78,7 +80,7 @@ The static output goes to `colony/dist-solo` with the project base path `/swarm/
 
 ## Scope and credits
 
-The [shared catalog](colony/game/catalog.ts) contains all 20 worker tiers, 11 territory tiers and starting resources from the [original Swarm Simulator data](https://github.com/Endogen/swarm/blob/52bb61d04d71d8f75884d814424097e500f7d25c/tables/src/spreadsheet/original-data.json). Both editions call meat biomass and share objectives, structures, upgrades and ascension rules. Neither edition imports classic saves.
+The [shared catalog](game/catalog.ts) contains all 20 worker tiers, 11 territory tiers and starting resources from the [original Swarm Simulator data](https://github.com/Endogen/swarm/blob/52bb61d04d71d8f75884d814424097e500f7d25c/tables/src/spreadsheet/original-data.json). Both editions call meat biomass and share objectives, structures, upgrades and ascension rules. Neither edition imports classic saves.
 
 Original game by Evan Rosson and contributors. Distributed under [GPLv3](LICENSE). The new scene and texture atlas use original generated artwork. Fonts are Inter and Space Grotesk from Fontsource. Icons are from Tabler and Lucide.
 

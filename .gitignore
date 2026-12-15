@@ -1,9 +1,8 @@
-/node_modules
-/*.log
-/colony/node_modules/
-/colony/dist/
-/colony/data/
-**/.metrics/
-/colony/coverage/
-/colony/target/
-/colony/dist-solo/
+node_modules/
+*.log
+dist/
+dist-solo/
+data/
+.metrics/
+coverage/
+target/

@@ -7,7 +7,7 @@ services:
       SECURE_COOKIE: "${SECURE_COOKIE:-0}"
       TRUST_PROXY: "${TRUST_PROXY:-}"
     volumes:
-      - colonies:/app/colony/data
+      - colonies:/app/data
     restart: unless-stopped
 volumes:
   colonies:

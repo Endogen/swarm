@@ -1,17 +1,17 @@
 FROM node:24-bookworm-slim AS build
-WORKDIR /app/colony
-COPY colony/package*.json ./
+WORKDIR /app
+COPY package*.json ./
 RUN --mount=type=cache,target=/root/.npm npm ci --no-audit --no-fund
-COPY colony/ ./
+COPY . ./
 RUN npm test && npm run build && npm prune --omit=dev
 
 FROM node:24-bookworm-slim
-WORKDIR /app/colony
-COPY --from=build /app/colony/node_modules ./node_modules
-COPY --from=build /app/colony/dist ./dist
-COPY colony/package.json ./
-COPY colony/game ./game
-COPY colony/server ./server
+WORKDIR /app
+COPY --from=build /app/node_modules ./node_modules
+COPY --from=build /app/dist ./dist
+COPY package.json ./
+COPY game ./game
+COPY server ./server
 ENV NODE_ENV=production HOST=0.0.0.0 PORT=2015
 RUN mkdir data && chown node:node data
 USER node
