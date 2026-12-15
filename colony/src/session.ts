@@ -37,6 +37,12 @@ export function useSession(showBoard: boolean) {
   const { rank, snapshot, latest, accept } = useSnapshot();
   const pending = useRef(false);
   const [problem, setProblem] = useState<Key>();
+  const expired = problem === "error.session";
+  // Only a reload can start another session. A pending poll must not
+  // bring the previous colony back after an order reports expiration.
+  function report(next?: Key) {
+    setProblem((current) => (current === "error.session" ? current : next));
+  }
   const [, tick] = useState(0);
   async function refresh() {
     if (pending.current) return;
@@ -44,22 +50,22 @@ export function useSession(showBoard: boolean) {
     try {
       // One request per poll: the session response carries the server rank.
       accept(await request("session", latest.current ? undefined : {}));
-      setProblem(undefined);
+      report();
     } catch (e) {
-      setProblem(e instanceof RequestError ? e.key : "loading.offline");
+      report(e instanceof RequestError ? e.key : "loading.offline");
     } finally {
       pending.current = false;
     }
   }
-  usePolling(showBoard, refresh, tick);
+  usePolling(showBoard, expired, refresh, tick);
   const { send, busy, error, clear } = useOrders(
     snapshot?.player,
     accept,
-    refresh,
+    (key) => (key === "error.session" ? report(key) : void refresh()),
   );
   const colony = snapshot && project(snapshot.player, snapshot.received);
   return {
-    player: problem === "error.session" ? undefined : snapshot?.player,
+    player: expired ? undefined : snapshot?.player,
     rank,
     colony,
     send,
@@ -73,10 +79,12 @@ export function useSession(showBoard: boolean) {
 
 function usePolling(
   showBoard: boolean,
+  expired: boolean,
   refresh: () => Promise<void>,
   tick: React.Dispatch<React.SetStateAction<number>>,
 ) {
   useEffect(() => {
+    if (expired) return;
     void refresh();
 
     const update = setInterval(() => {
@@ -92,12 +100,12 @@ function usePolling(
       clearInterval(update);
       document.removeEventListener("visibilitychange", wake);
     };
-  }, [showBoard]);
+  }, [showBoard, expired]);
 }
 function useOrders(
   player: Player | undefined,
   accept: (p: Session) => void,
-  refresh: () => Promise<void>,
+  recover: (key: Key) => void,
 ) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<Key>();
@@ -115,8 +123,9 @@ function useOrders(
       );
       return true;
     } catch (e) {
-      setError(e instanceof RequestError ? e.key : "error.connection");
-      void refresh();
+      const key = e instanceof RequestError ? e.key : "error.connection";
+      setError(key);
+      recover(key);
       return false;
     } finally {
       setBusy(false);
@@ -134,6 +143,14 @@ function project({ colony }: Player, received: number) {
   return advance(colony, colony.at + performance.now() - received);
 }
 
+function older(player: Session, previous: Session) {
+  return (
+    player.version < previous.version ||
+    (player.version === previous.version &&
+      player.colony.at < previous.colony.at)
+  );
+}
+
 function useSnapshot() {
   const [rank, setRank] = useState(0);
 
@@ -147,7 +164,7 @@ function useSnapshot() {
     const previous = latest.current;
     if (previous && previous.id !== player.id)
       throw new RequestError("error.session");
-    if (previous && player.version < previous.version) return;
+    if (previous && older(player, previous)) return;
     if (player.rank) setRank(player.rank);
     latest.current = player;
     setSnapshot({ player, received: performance.now() });

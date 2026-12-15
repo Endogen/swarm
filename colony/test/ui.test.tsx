@@ -16,7 +16,7 @@ import {
 import { App } from "../src/App.tsx";
 import { Board } from "../src/Board.tsx";
 import { Workshop } from "../src/Colony.tsx";
-import { buy, start } from "../game/model.ts";
+import { advance, buy, start } from "../game/model.ts";
 import { rank, stats, format, short, type Metric } from "../game/rank.ts";
 import { detectLanguage, setLanguage } from "../src/i18n.ts";
 import type { Standing } from "../game/protocol.ts";
@@ -563,4 +563,104 @@ it("pins the resource ticker only above the viewport and disconnects on navigati
   expect(disconnect).toHaveBeenCalled();
   press("SWARM");
   expect(screen.getByText("Vesper Prime")).toBeTruthy();
+});
+function delayedResponse() {
+  let resolve!: (response: Response) => void;
+  const delayed = new Promise<Response>((done) => {
+    resolve = done;
+  });
+  return { delayed, resolve };
+}
+it("keeps the newer poll when a purchase response arrives late at the same revision", async () => {
+  vi.stubGlobal("matchMedia", () => ({ matches: true }));
+  const first = { id: "a", name: "Orion", colony: start(0), version: 0 };
+  const bought = {
+    ...first,
+    colony: buy(first.colony, "drone", 1),
+    version: 1,
+  };
+  const { delayed, resolve } = delayedResponse();
+  const fetch = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json(first))
+    .mockReturnValueOnce(delayed)
+    .mockResolvedValueOnce(
+      Response.json({
+        ...bought,
+        colony: advance(bought.colony, 5000),
+        rank: 2,
+      }),
+    );
+  vi.stubGlobal("fetch", fetch);
+  render(<App />);
+  await screen.findByText("Vesper Prime");
+  press("Hatch 1 Drone");
+  await act(async () => {
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  const rank = () =>
+    screen.getByRole("button", { name: /Server rank/ }).textContent;
+  expect(rank()).toContain("#2");
+  await act(async () => resolve(Response.json({ ...bought, rank: 4 })));
+  expect(rank()).toContain("#2");
+  expect(screen.getByText("Hatched 1 drone")).toBeTruthy();
+});
+it.each(["poll", "order"])(
+  "keeps the session closed after a 401 from a %s",
+  async (source) => {
+    vi.stubGlobal("matchMedia", () => ({ matches: true }));
+    const player = { id: "a", name: "Orion", colony: start(0), version: 0 };
+    const { delayed, resolve } = delayedResponse();
+    const fetch = vi.fn().mockResolvedValueOnce(Response.json(player));
+    if (source === "order") fetch.mockReturnValueOnce(delayed);
+    fetch
+      .mockResolvedValueOnce(new Response(null, { status: 401 }))
+      .mockRejectedValue(new Error("offline"));
+    vi.stubGlobal("fetch", fetch);
+    render(<App />);
+    await screen.findByText("Vesper Prime");
+    const wake = () => document.dispatchEvent(new Event("visibilitychange"));
+    await act(async () => {
+      wake();
+    });
+    if (source === "order") {
+      await act(async () => {
+        press("Hatch 1 Drone");
+      });
+      await act(async () => resolve(Response.json(player)));
+    }
+    await act(async () => {
+      wake();
+    });
+    expect(screen.queryByText("Vesper Prime")).toBeNull();
+    expect(screen.queryByText(/Reload/)).toBeTruthy();
+    expect(fetch).toHaveBeenCalledTimes(source === "order" ? 3 : 2);
+  },
+);
+it("ignores an older revision delivered after a successful purchase", async () => {
+  vi.stubGlobal("matchMedia", () => ({ matches: true }));
+  const first = { id: "a", name: "Orion", colony: start(0), version: 0 };
+  const { delayed, resolve } = delayedResponse();
+  const fetch = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json(first))
+    .mockReturnValueOnce(delayed)
+    .mockResolvedValueOnce(
+      Response.json({
+        ...first,
+        colony: buy(first.colony, "drone", 1),
+        version: 1,
+      }),
+    );
+  vi.stubGlobal("fetch", fetch);
+  render(<App />);
+  await screen.findByText("Vesper Prime");
+  await act(async () => {
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await act(async () => {
+    press("Hatch 1 Drone");
+  });
+  await act(async () => resolve(Response.json(first)));
+  expect(screen.getByText("Hatched 1 drone")).toBeTruthy();
 });
