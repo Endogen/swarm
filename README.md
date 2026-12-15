@@ -10,6 +10,14 @@
 
 Use the same browser profile and URL to resume. **Clearing site data deletes your colony.** Private windows may discard saves when closed. This edition has no server rankings or cross-device sync. Your local colony and ranked saves are independent.
 
+### Back up or move a colony
+
+1. Open **Settings → Colony backup → Export save** to download a dated JSON file.
+2. On the destination browser, export its current colony first if you want to keep it. Then open **Settings → Colony backup → Import save** and select the file.
+3. Check the player name, save date, lifetime biomass and ascensions. Choose **Replace save** to restore the colony or **Cancel** to keep playing the current one.
+
+The colony earns production for the time since export. Browser preferences stay on each device. The two copies progress independently.
+
 ## Run multiplayer locally
 
 With Docker Compose, run the following command at the repository root.

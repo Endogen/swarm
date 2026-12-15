@@ -58,3 +58,11 @@
 - Reproduced mixed inline and wrapped rates with German balances matching the screenshot. The flex layout put rates beside the amount whenever both fit, causing the row height to change with the numbers.
 - Put each rate below its amount in Colony, Evolution and the pinned resource bar. Kept rates visible in the phone bar. Adjusted number sizing for narrow screens after detecting unequal heights at 761 px.
 - Built both modes, checked formatting and measured rate positions in Chrome with English and German values, including unusually long balances and rates. Checked 19 viewport widths from 320 to 1,440 px for the home view and four for Evolution.
+
+## Single-player backups · 2026-12-15
+
+- Checked the local save format, settings, shared simulation and ranked client. Added failing transfer tests, then implemented versioned JSON exports with elapsed production and validated imports with a new browser identity. Kept the existing local storage key and write lock. Tested malformed data, incompatible versions, stale writes and failed storage operations.
+- Added English and German settings controls with a dated download, a file size limit and a confirmation preview. Tested cancellation, retry after a failed write, reloading the restored colony and invalidating a preview after another tab saves. Kept browser preferences and multiplayer sessions separate.
+- Separated profile settings and file selection after the complexity check. Passed 36 Node tests, 43 UI tests, formatting, TypeScript and both production builds. Peak crapper score was 9.8. Dryer found no candidates at 0.8. Tests caught 47 of 47 local model mutations and 11 of 13 transfer UI mutations. The remaining two remove null checks on the mounted file input and its file list.
+- Downloaded a named three-drone colony in desktop Chrome, selected the file in another profile at 375 px in German, canceled, restored and reloaded. Verified invalid files left the destination intact. Checked for API calls in solo, checked ranked settings and inspected both bundles for separation.
+- Documented the export and replacement steps. Reviewed the diff, fetched master and confirmed only the active checkout was in use. Push to master triggers the Pages deployment and ranked checks.
