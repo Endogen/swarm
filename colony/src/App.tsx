@@ -1,7 +1,8 @@
 import { readPreference, savePreference } from "./preferences.ts";
 import { useEffect, useState } from "react";
 
-import { IconAlienFilled, IconHexagons } from "@tabler/icons-react";
+import { Brand, SwarmMark } from "./Brand.tsx";
+import { IconHexagons } from "@tabler/icons-react";
 import {
   ChevronDown,
   Settings2,
@@ -150,10 +151,7 @@ function Header({
   return (
     <header>
       <div className="wrap">
-        <button className="brand" onClick={() => go("Colony")}>
-          <IconAlienFilled />
-          SWARM
-        </button>
+        <Brand home={() => go("Colony")} />
         <nav>
           {pages.map((key) => {
             const Icon = tabs[key];
@@ -304,7 +302,7 @@ export function App() {
   if (!player || !c)
     return (
       <div className="loading">
-        <IconAlienFilled />
+        <SwarmMark />
         {t(problem ?? loadingLabel)}
       </div>
     );

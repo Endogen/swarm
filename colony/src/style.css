@@ -96,8 +96,7 @@ p {
 h1,
 h2,
 h3,
-strong,
-.brand {
+strong {
   font-family: var(--display);
 }
 h1 {
@@ -153,16 +152,15 @@ header .wrap {
   justify-content: space-between;
 }
 .brand {
-  font-size: 25px;
-  font-weight: 700;
-  letter-spacing: 0.13em;
-  gap: 10px;
+  gap: 11px;
 }
-.brand svg,
-.loading svg {
-  width: 37px;
-  height: 37px;
-  color: var(--mint);
+.wordmark {
+  width: 112px;
+  height: auto;
+}
+.swarmMark {
+  width: 39px;
+  height: 39px;
   filter: drop-shadow(0 0 12px #3cfec533);
 }
 nav,
@@ -1178,11 +1176,14 @@ tbody tr:hover,
     align-items: start;
   }
   .brand {
-    font-size: 21px;
-    gap: 5px;
+    gap: 8px;
   }
-  .brand svg {
-    width: 31px;
+  .wordmark {
+    width: 91px;
+  }
+  .swarmMark {
+    width: 32px;
+    height: 32px;
   }
   nav {
     gap: 16px;
