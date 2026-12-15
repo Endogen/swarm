@@ -32,6 +32,16 @@ export const de: Record<Key, string> = {
     "Dein Spielstand konnte nicht gelesen werden. Die ursprünglichen Daten sind noch in diesem Browser.",
   "solo.writeError":
     "Änderung nicht gespeichert. Prüfe den Browserspeicher und versuche es erneut.",
+  "backup.title": "Spielstand sichern",
+  "backup.export": "Spielstand exportieren",
+  "backup.import": "Spielstand importieren",
+  "backup.file": "Spielstanddatei",
+  "backup.cancel": "Abbrechen",
+  "backup.replace": "Spielstand ersetzen",
+  "backup.warning":
+    "Der Import ersetzt die Kolonie in diesem Browser. Exportiere zuerst deinen aktuellen Spielstand, wenn du ihn behalten möchtest.",
+  "backup.invalid":
+    "Wähle eine gültige JSON-Datei aus dem Swarm-Einzelspielermodus. Dein Spielstand bleibt unverändert.",
   "dialog.close": "Schließen",
 
   "world.homeworld": "Heimatwelt",

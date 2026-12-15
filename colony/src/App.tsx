@@ -19,11 +19,12 @@ import "@fontsource-variable/inter";
 import "@fontsource-variable/space-grotesk";
 import { solo } from "./edition.ts";
 import { useSolo } from "./solo.ts";
+import { SaveTransfer } from "./SaveTransfer.tsx";
 import { useSession } from "./session.ts";
 import { useGuide, type Guide } from "./guide.ts";
 import { Overview, Workshop, Resources, type Controls } from "./Colony.tsx";
 import { ascensionCost } from "../game/model.ts";
-import type { Standing, Action } from "../game/protocol.ts";
+import type { Standing, Action, Player } from "../game/protocol.ts";
 import { size, format } from "../game/rank.ts";
 import { Board } from "./Board.tsx";
 import { Art, Modal } from "./common.tsx";
@@ -63,7 +64,8 @@ type Page = keyof typeof tabs;
 const pages = (Object.keys(tabs) as Page[]).filter(
   (page) => !solo || page !== "Leaderboard",
 );
-const useGame = solo ? useSolo : useSession;
+type Game = ReturnType<typeof useSolo> | ReturnType<typeof useSession>;
+const useGame: (showBoard: boolean) => Game = solo ? useSolo : useSession;
 const savedLabel = solo ? "solo.saved" : "status.saved";
 const loadingLabel = solo ? "solo.loading" : "loading.connecting";
 const privacyLabel = solo ? "solo.privacy" : "settings.privacy";
@@ -268,8 +270,62 @@ function Content({
     </>
   );
 }
+function ProfileSettings({
+  game,
+  player,
+  controls,
+  close,
+}: {
+  game: Game;
+  player: Player;
+  controls: Controls;
+  close: () => void;
+}) {
+  return (
+    <>
+      <form
+        key={player.id}
+        className="rename"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void controls.act({
+            type: "rename",
+            name: String(new FormData(e.currentTarget).get("name")),
+          });
+        }}
+      >
+        <label htmlFor="player-name">{t("settings.name")}</label>
+        <div>
+          <input
+            id="player-name"
+            name="name"
+            required
+            minLength={2}
+            maxLength={20}
+            defaultValue={player.name}
+          />
+          <button type="submit" className="primary" disabled={controls.busy}>
+            {t("settings.save")}
+          </button>
+        </div>
+        {game.error && <p role="alert">{game.error}</p>}
+        <p>{t(privacyLabel)}</p>
+      </form>
+      {solo && "restore" in game && (
+        <SaveTransfer
+          key={player.id + ":" + player.version}
+          player={player}
+          busy={game.busy}
+          restore={game.restore}
+          onRestored={close}
+        />
+      )}
+    </>
+  );
+}
 export function App() {
   const [page, go] = useState<Page>("Colony");
+  const game = useGame(page === "Leaderboard");
   const {
     player,
     colony: c,
@@ -280,7 +336,7 @@ export function App() {
     problem,
     clear,
     rank,
-  } = useGame(page === "Leaderboard");
+  } = game;
   const { guide, hinted } = usePageGuide(page, c);
   const [modal, open] = useState(false);
   // Text is looked up when rendering, so switching only needs a re-render.
@@ -316,42 +372,15 @@ export function App() {
       />
       <main className="wrap">
         <Alerts offline={offline} error={modal ? "" : error} clear={clear} />
-        <Content {...{ page, me, controls, motion, rank, go, guide }} />
+        <Content
+          key={player.id}
+          {...{ page, me, controls, motion, rank, go, guide }}
+        />
         <Status offline={offline} busy={busy} />
       </main>
       {modal && (
         <Modal title={t("settings.title")} close={close}>
-          <form
-            className="rename"
-            onSubmit={(e) => {
-              e.preventDefault();
-              void act({
-                type: "rename",
-                name: String(new FormData(e.currentTarget).get("name")),
-              });
-            }}
-          >
-            <label htmlFor="player-name">{t("settings.name")}</label>
-            <div>
-              <input
-                id="player-name"
-                name="name"
-                required
-                minLength={2}
-                maxLength={20}
-                defaultValue={player.name}
-              />
-              <button
-                type="submit"
-                className="primary"
-                disabled={controls.busy}
-              >
-                {t("settings.save")}
-              </button>
-            </div>
-            {error && <p role="alert">{error}</p>}
-            <p>{t(privacyLabel)}</p>
-          </form>
+          <ProfileSettings {...{ game, player, controls, close }} />
           <h3 className="preferences">{t("settings.preferences")}</h3>
           <label className="setting">
             {t("settings.language")}

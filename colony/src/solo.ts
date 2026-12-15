@@ -1,7 +1,13 @@
 import { useEffect, useState } from "react";
-import { openSave, saveAction, saveKey } from "../game/local.ts";
+import {
+  openSave,
+  saveAction,
+  saveKey,
+  type Backup,
+  type LocalAction,
+} from "../game/local.ts";
 import { advance } from "../game/model.ts";
-import type { Action, Player } from "../game/protocol.ts";
+import type { Player } from "../game/protocol.ts";
 import { errorKey, t } from "./i18n.ts";
 import type { Key } from "./locales/en.ts";
 
@@ -67,7 +73,7 @@ export function useSolo() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<Key>();
   const clear = () => setError(undefined);
-  async function send(action: Action) {
+  async function send(action: LocalAction) {
     if (!player) return false;
     setBusy(true);
     clear();
@@ -90,6 +96,7 @@ export function useSolo() {
     player,
     colony,
     send,
+    restore: (backup: Backup) => send({ type: "restore", backup }),
     busy,
     problem,
     clear,

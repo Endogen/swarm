@@ -710,6 +710,43 @@ h3 span {
   min-width: 0;
   padding: 12px 18px;
 }
+.saveTransfer {
+  margin-bottom: 24px;
+}
+.saveButtons {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 185px), 1fr));
+  gap: 10px;
+  margin-top: 10px;
+}
+.saveButtons button:not(.primary) {
+  padding: 11px 6px;
+  border: 1px solid #354354;
+  border-radius: 9px;
+  background: var(--bg);
+}
+.saveButtons svg {
+  color: var(--mint);
+  width: 17px;
+}
+.savePreview {
+  margin-top: 10px;
+  padding: 14px;
+  background: var(--bg);
+  border-radius: 9px;
+  line-height: 1.5;
+}
+.savePreview > div {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px;
+  color: var(--mint);
+}
+.savePreview p,
+.saveTransfer [role="alert"] {
+  margin: 10px 0;
+}
 .preferences {
   font-size: 12px;
   font-weight: 600;

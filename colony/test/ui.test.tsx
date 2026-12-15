@@ -136,6 +136,8 @@ it("plays from a server session through hatching, navigation and settings", asyn
   press("Leaderboard");
   expect(await screen.findByText(/first colony/)).toBeTruthy();
   press("Settings");
+  expect(screen.queryByText("Export save")).toBeNull();
+  expect(screen.queryByText("Import save")).toBeNull();
   press("Save name");
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 });

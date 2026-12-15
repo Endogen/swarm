@@ -31,6 +31,16 @@ export const en = {
     "Your local save could not be read. The original data is still in this browser.",
   "solo.writeError":
     "Could not save your change. Check browser storage and try again.",
+  "backup.title": "Colony backup",
+  "backup.export": "Export save",
+  "backup.import": "Import save",
+  "backup.file": "Save file",
+  "backup.cancel": "Cancel",
+  "backup.replace": "Replace save",
+  "backup.warning":
+    "Importing replaces the colony in this browser. Export your current save first if you want to keep it.",
+  "backup.invalid":
+    "Choose a valid Swarm single-player JSON file. Your save is unchanged.",
   "dialog.close": "Close",
 
   "world.homeworld": "Homeworld",
