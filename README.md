@@ -39,6 +39,12 @@ The leaderboard refreshes every five seconds while open and shows the top 50 pla
 
 A new browser profile creates a new colony on its first visit. The server stores its save. A one-year HTTP-only cookie identifies the player. **Clearing or losing that cookie loses access to the colony.** There is no account recovery or cross-device sign-in. Use a second browser profile to test another player. All players on the same server can see names and current colony statistics. The activity log stays private.
 
+## Can I use GitHub Pages?
+
+[GitHub Pages](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages) serves static files. The ranked game starts by calling `POST /api/session`. Node.js runs the simulation, saves progress in SQLite and calculates the leaderboard. For the full game, use the Docker Compose setup above on a host with persistent storage and serve the frontend and API together over HTTPS.
+
+For a frontend hosted at `https://endogen.github.io/swarm/`, [Vite's base path](https://vite.dev/guide/static-deploy.html#github-pages) would be `/swarm/`. This fixes asset URLs only. A split deployment would also need a separately hosted API, a configurable API URL and support for credentialed requests between the two origins. A Pages-only edition would need browser saves and local gameplay without server rankings.
+
 ## Run a server
 
 - Use one Node process per database. For direct Node hosting, `HOST` defaults to loopback, `PORT` to 2015 and `DATA_DIR` to `colony/data` when launched from the root scripts. Compose listens on all interfaces by default.
