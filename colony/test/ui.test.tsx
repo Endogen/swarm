@@ -664,3 +664,18 @@ it("ignores an older revision delivered after a successful purchase", async () =
   await act(async () => resolve(Response.json(first)));
   expect(screen.getByText("Hatched 1 drone")).toBeTruthy();
 });
+it("never displays another session's rank as yours between polls", async () => {
+  vi.stubGlobal("fetch", async (path: string) => {
+    const page = backend([me, other], path);
+    return Response.json({
+      ...page,
+      you: page.rows.find((p) => p.id === other.id),
+    });
+  });
+  render(<Board id={me.id} />);
+  await waitFor(() =>
+    expect(screen.queryByText("Loading standings…")).toBeNull(),
+  );
+  expect(screen.queryByText("#2")).toBeNull();
+  expect(screen.queryByText(/Reload/)).toBeTruthy();
+});

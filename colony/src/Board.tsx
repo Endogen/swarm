@@ -180,19 +180,24 @@ function BoardNotice({
     </>
   );
 }
-export function Board({ id }: { id: string }) {
-  const [sort, set] = useState<Metric>("harvest");
-  const [search, find] = useState("");
-  const [target, select] = useState("");
+function useBoardPage(sort: Metric, search: string) {
   const query = new URLSearchParams({
     metric: sort,
     q: search.trim(),
   }).toString();
-  const result = useLive(
+  return useLive(
     useCallback((): Promise<BoardPage> => request("board?" + query), [query]),
     search ? 250 : 0,
   );
+}
+export function Board({ id }: { id: string }) {
+  const [sort, set] = useState<Metric>("harvest");
+  const [search, find] = useState("");
+  const [target, select] = useState("");
+  const result = useBoardPage(sort, search);
   const page = result?.data;
+  if (page?.you && page.you.id !== id)
+    return <p role="alert">{t("error.session")}</p>;
 
   const columns = [sort, ...keys.filter((k) => k !== sort)];
   const matches = visibleRows(page, search);
