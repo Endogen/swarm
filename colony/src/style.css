@@ -478,7 +478,7 @@ footer,
   font-size: 77px;
   transition: transform 0.35s;
 }
-.unit:hover .art {
+.unit:hover .portrait .art {
   transform: scale(1.06);
 }
 .identity {
@@ -534,7 +534,7 @@ h3 span {
 .cost .eta svg {
   width: 14px;
   height: 14px;
-  margin-inline: 2px;
+  margin-inline: 2.5px;
 }
 .ticker {
   position: fixed;
@@ -1369,6 +1369,9 @@ tbody tr:hover,
   .cost .art {
     font-size: 16px;
   }
+  .cost .eta svg {
+    margin-inline: 1px;
+  }
   .primary {
     font-size: 13px;
     min-width: 85px;
@@ -1607,6 +1610,20 @@ tbody tr:hover,
    the costs below the name, so long names and costs never collide. Phones
    have their own stacked layout above. */
 @media (min-width: 761px) {
+  /* Keep the same price and action columns as quantities and ETAs change. */
+  @container (width > 720px) {
+    .unit {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) 25cqi 140px;
+    }
+    .unit .primary {
+      grid-column: 4;
+      padding-inline: 8px;
+    }
+    .identity h3 {
+      flex-wrap: wrap;
+    }
+  }
   @container (max-width: 720px) {
     .unit {
       display: grid;
