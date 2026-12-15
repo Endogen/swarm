@@ -18,6 +18,10 @@ Use the same browser profile and URL to resume. **Clearing site data deletes you
 
 The colony earns production for the time since export. Browser preferences stay on each device. The two copies progress independently.
 
+### Start over
+
+Open **Settings → Reset save**. Check the player name in the warning. **Cancel** keeps your colony. **Delete and restart** permanently replaces the local save with a new colony named Nova, including a fresh start for lifetime biomass and ascensions. Export a backup first if you want to play the old colony again. Your browser preferences and ranked game stay intact.
+
 ## Run multiplayer locally
 
 With Docker Compose, run the following command at the repository root.
