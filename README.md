@@ -1,10 +1,16 @@
 # Swarm · Vesper Prime
 
-Build an alien colony and compare it with every other colony on your server. This GPLv3 fork of [Swarm Simulator](https://github.com/swarmsim/swarm) adds a server-run ranked edition. It uses the original unit spreadsheet, React, Three.js and SQLite.
+[Play single player](https://endogen.github.io/swarm/) or run a ranked multiplayer server with Docker. Both editions of this GPLv3 fork of [Swarm Simulator](https://github.com/swarmsim/swarm) use the same unit spreadsheet, React interface and simulation.
 
 ![Vesper Prime](colony/public/vesper.webp)
 
-## Play locally
+## Single player
+
+[Open Vesper Prime on GitHub Pages](https://endogen.github.io/swarm/). Your browser saves each purchase, ascension and name change automatically. When you return, your colony earns production for the time you were away. Lifetime biomass appears alongside swarm size.
+
+Use the same browser profile and URL to resume. **Clearing site data deletes your colony.** Private windows may discard saves when closed. This edition has no server rankings or cross-device sync. Your local colony and ranked saves are independent.
+
+## Run multiplayer locally
 
 With Docker Compose, run the following command at the repository root.
 
@@ -33,17 +39,21 @@ The start command builds the frontend and serves it with the API on [127.0.0.1:2
 
 The game is available in English and German. It follows the browser's preferred languages and falls back to English. A language chosen in Settings is saved in the browser and takes precedence. To add a language, copy [colony/src/locales/de.ts](colony/src/locales/de.ts), translate it and register it in [colony/src/i18n.ts](colony/src/i18n.ts). The type check reports missing keys.
 
-## Compare players
+## Compare players in multiplayer
 
 The leaderboard refreshes every five seconds while open and shows the top 50 players plus your own row. Server rank uses lifetime harvested biomass, including production while away. Spending and ascension keep that total intact. Select another metric to rank by swarm size, biomass per second, territory, energy or ascensions. Search keeps the original rank. Select another player for a side-by-side comparison including available stock, unit counts, buildings and upgrades.
 
 A new browser profile creates a new colony on its first visit. The server stores its save. A one-year HTTP-only cookie identifies the player. **Clearing or losing that cookie loses access to the colony.** There is no account recovery or cross-device sign-in. Use a second browser profile to test another player. All players on the same server can see names and current colony statistics. The activity log stays private.
 
-## Can I use GitHub Pages?
+## Build and publish single player
 
-[GitHub Pages](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages) serves static files. The ranked game starts by calling `POST /api/session`. Node.js runs the simulation, saves progress in SQLite and calculates the leaderboard. For the full game, use the Docker Compose setup above on a host with persistent storage and serve the frontend and API together over HTTPS.
+After installing the colony dependencies, run the following at the repository root.
 
-For a frontend hosted at `https://endogen.github.io/swarm/`, [Vite's base path](https://vite.dev/guide/static-deploy.html#github-pages) would be `/swarm/`. This fixes asset URLs only. A split deployment would also need a separately hosted API, a configurable API URL and support for credentialed requests between the two origins. A Pages-only edition would need browser saves and local gameplay without server rankings.
+```sh
+npm run build:solo --prefix colony
+```
+
+The static output goes to `colony/dist-solo` with the project base path `/swarm/`. Serve that directory at `/swarm/` over HTTPS or localhost. The [Pages workflow](.github/workflows/pages.yml) tests and publishes this directory on pushes to `master` in `Endogen/swarm`. You can also run it manually from Actions. The default `npm run build`, `npm start` and Docker commands still build or serve ranked multiplayer using `colony/dist`.
 
 ## Run a server
 
@@ -56,7 +66,7 @@ For a frontend hosted at `https://endogen.github.io/swarm/`, [Vite's base path](
 
 ## Scope and credits
 
-The ranked edition uses all 20 worker tiers and 11 territory tiers from [the original tables](tables/src/spreadsheet/original-data.json). It calls meat biomass and has its own objectives, structures, upgrades and ascension rules. It starts fresh and does not import classic saves. Classic achievements, spells, mutations, purchases and external account services remain in the original code.
+Both editions use all 20 worker tiers and 11 territory tiers from [the original tables](tables/src/spreadsheet/original-data.json). They call meat biomass and share objectives, structures, upgrades and ascension rules. Neither edition imports classic saves. Classic achievements, spells, mutations, purchases and external account services remain in the original code.
 
 See the [classic project notes](CLASSIC.md), [classic development instructions](CONTRIBUTING.md) and [work log](WORKLOG.md). The original AngularJS and CoffeeScript app is preserved under `swarmsim-coffee` with `Dockerfile.classic` and the `classic:*` scripts.
 
