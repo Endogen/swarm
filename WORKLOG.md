@@ -52,3 +52,9 @@
 - Drew and compared winged insect designs at 16–202 px. Used a mint, segmented emblem and geometric lettering in the header, reused the emblem during loading and simplified the shape for browser tabs. Added a PNG fallback and a home-screen icon.
 - Tested rendered prices, icons, actions and overflow in Chrome at 14 widths from 320 to 1,440 px, including both languages, both editions and late-game Max orders. The four German prices now have identical horizontal positions. Built both versions and checked all three icon files in each output.
 - Checked formatting, scanned the new logo component for mutations and ran the test suite. One UI test exceeded the local five-second limit under heavy system load. Repeated coverage with a single worker and a longer local timeout, leaving the repository test limits unchanged.
+
+## Stable resource rates · 2026-12-15
+
+- Reproduced mixed inline and wrapped rates with German balances matching the screenshot. The flex layout put rates beside the amount whenever both fit, causing the row height to change with the numbers.
+- Put each rate below its amount in Colony, Evolution and the pinned resource bar. Kept rates visible in the phone bar. Adjusted number sizing for narrow screens after detecting unequal heights at 761 px.
+- Built both modes, checked formatting and measured rate positions in Chrome with English and German values, including unusually long balances and rates. Checked 19 viewport widths from 320 to 1,440 px for the home view and four for Evolution.
