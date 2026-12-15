@@ -212,3 +212,30 @@ test("a full activity log travels with the save and zero quantities are invalid"
   p.colony.log[0].quantity = 0;
   assert.throws(() => parseBackup(exportSave(p, 0)));
 });
+test("reset starts a fresh solo save and invalidates previous tabs", () => {
+  const db = store();
+  const old = openSave(db, 1000);
+  old.name = "Vega";
+  old.colony.ascensions = 2;
+  old.colony.harvest = 5000;
+  old.colony.stock.drone = 30;
+  db.setItem(saveKey, JSON.stringify(old));
+
+  const fresh = saveAction(db, old, { type: "reset" }, 5000);
+  assert.notEqual(fresh.id, old.id);
+  assert.deepEqual(fresh, { ...openSave(store(), 5000), id: fresh.id });
+  assert.deepEqual(openSave(db, 5000), fresh);
+  assert.throws(() => saveAction(db, old, hatch, 5000), /stale/);
+});
+test("reset cannot overwrite another tab's purchase or lose progress on a failed write", () => {
+  const db = store();
+  const old = openSave(db, 1000);
+  const current = saveAction(db, old, hatch, 2000);
+  const reset = { type: "reset" } as const;
+  assert.throws(() => saveAction(db, old, reset, 3000), /stale/);
+  db.setItem = () => {
+    throw Error("full");
+  };
+  assert.throws(() => saveAction(db, current, reset, 3000), /full/);
+  assert.deepEqual(openSave(db, 2000), current);
+});

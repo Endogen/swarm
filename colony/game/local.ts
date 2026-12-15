@@ -12,7 +12,8 @@ import { validName, type Action, type Player } from "./protocol.ts";
 
 export const saveKey = "swarm.vesper.solo.v1";
 export type Backup = Pick<Player, "name" | "colony">;
-export type LocalAction = Action | { type: "restore"; backup: Backup };
+export type LocalAction =
+  Action | { type: "restore"; backup: Backup } | { type: "reset" };
 type Store = Pick<Storage, "getItem" | "setItem">;
 const stockKeys = Object.keys(start(0).stock);
 const levels = catalog.filter((item) => item.group !== "Units");
@@ -79,17 +80,31 @@ function write(store: Store, player: Player) {
   store.setItem(saveKey, JSON.stringify(player));
   return player;
 }
+// Replace in one write. A fresh identity invalidates pending orders in other tabs.
+function newSave(
+  store: Store,
+  now: number,
+  backup: Backup = { name: "Nova", colony: start(now) },
+) {
+  return write(store, {
+    id: crypto.randomUUID(),
+    version: 0,
+    name: backup.name,
+    colony: advance(backup.colony, now),
+  });
+}
 export function openSave(store: Store, now: number): Player {
   const raw = store.getItem(saveKey);
-  if (raw === null)
-    return write(store, {
-      id: crypto.randomUUID(),
-      name: "Nova",
-      version: 0,
-      colony: start(now),
-    });
+  if (raw === null) return newSave(store, now);
   const player = decode(raw);
   return { ...player, colony: advance(player.colony, now) };
+}
+function currentSave(store: Store, shown: Player) {
+  const raw = store.getItem(saveKey);
+  const player = raw === null ? undefined : decode(raw);
+  if (!player || player.id !== shown.id || player.version !== shown.version)
+    throw Error("stale");
+  return player;
 }
 export function saveAction(
   store: Store,
@@ -97,19 +112,9 @@ export function saveAction(
   action: LocalAction,
   now: number,
 ) {
-  const raw = store.getItem(saveKey);
-  const player = raw === null ? undefined : decode(raw);
-  if (!player || player.id !== shown.id || player.version !== shown.version)
-    throw Error("stale");
-
-  // A fresh identity invalidates pending orders even for the same revision.
-  if (action.type === "restore")
-    return write(store, {
-      id: crypto.randomUUID(),
-      version: 0,
-      name: action.backup.name,
-      colony: advance(action.backup.colony, now),
-    });
+  const player = currentSave(store, shown);
+  if (action.type === "reset") return newSave(store, now);
+  if (action.type === "restore") return newSave(store, now, action.backup);
 
   player.colony = advance(player.colony, now);
   switch (action.type) {
