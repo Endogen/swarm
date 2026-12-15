@@ -81,3 +81,8 @@
 - Reproduced the old branch filters and the Docker dispatch sending unexpanded variable names with a local test that stubs the outgoing request. Updated the Pages trigger and build condition, website image trigger and tag retention, dispatch JSON and README. Kept the upstream-only publishing guard, production trigger and branch-independent ranked workflow.
 - Renamed master to main through GitHub and verified the commit and default branch. Renamed the local branch, configured tracking and origin/HEAD, and pruned the obsolete remote-tracking ref. Updated the Pages source metadata and environment branch policy in place because both retained the old name. Verified workflow publishing, HTTPS and the same project URL.
 - Passed actionlint including ShellCheck, nine workflow checks with simulated dispatch data, and the diff check. The push to main exercises the Pages and ranked builds and the upstream publishing guard.
+
+## Remove the upstream website publisher · 2026-12-15
+
+- Fetched main, checked the active worktree and searched for workflow dependencies and required checks. Only swarmsim/swarm could run the publishing job. GitHub skipped the last five runs on this fork.
+- Removed the unused website publishing workflow. Verified that only ci.yml and pages.yml remain, ran actionlint and confirmed both workflows, the Dockerfile and Compose configuration were unchanged.
