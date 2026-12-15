@@ -65,7 +65,7 @@ After installing the colony dependencies, run the following at the repository ro
 npm run build:solo --prefix colony
 ```
 
-The static output goes to `colony/dist-solo` with the project base path `/swarm/`. Serve that directory at `/swarm/` over HTTPS or localhost. The [Pages workflow](.github/workflows/pages.yml) tests and publishes this directory on pushes to `master` in `Endogen/swarm`. You can also run it manually from Actions. The default `npm run build`, `npm start` and Docker commands still build or serve ranked multiplayer using `colony/dist`.
+The static output goes to `colony/dist-solo` with the project base path `/swarm/`. Serve that directory at `/swarm/` over HTTPS or localhost. The [Pages workflow](.github/workflows/pages.yml) tests and publishes this directory on pushes to `main` in `Endogen/swarm`. You can also run it manually from Actions. The default `npm run build`, `npm start` and Docker commands still build or serve ranked multiplayer using `colony/dist`.
 
 ## Run a server
 

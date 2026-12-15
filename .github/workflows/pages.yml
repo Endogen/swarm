@@ -1,7 +1,7 @@
 name: Single player on GitHub Pages
 on:
   push:
-    branches: [master]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -13,7 +13,7 @@ concurrency:
 
 jobs:
   build:
-    if: github.repository == 'Endogen/swarm' && github.ref == 'refs/heads/master'
+    if: github.repository == 'Endogen/swarm' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7.0.1
