@@ -1,6 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { openSave, saveAction, saveKey } from "../game/local.ts";
+import {
+  openSave,
+  saveAction,
+  saveKey,
+  exportSave,
+  parseBackup,
+} from "../game/local.ts";
 import { advance } from "../game/model.ts";
 
 function store() {
@@ -114,4 +120,95 @@ test("local saves accept capped values but reject impossible amounts and log ent
     );
     assert.throws(() => openSave(db, 0), /corrupt/);
   }
+});
+
+test("a portable backup transfers colony progress with time away and a fresh local identity", () => {
+  const db = store();
+  const first = openSave(db, 1000);
+  const drones = saveAction(db, first, hatch, 1000);
+  const saved = saveAction(
+    db,
+    drones,
+    { type: "rename", name: "Andromeda" },
+    2000,
+  );
+  const raw = exportSave(saved, 6000);
+  assert.ok(!raw.includes(saved.id));
+  const backup = parseBackup(raw);
+  assert.equal(backup.name, "Andromeda");
+  assert.equal(backup.colony.at, 6000);
+  assert.equal(backup.colony.harvest, 15);
+  assert.deepEqual(openSave(db, 2000), saved);
+
+  const destination = store();
+  const old = openSave(destination, 10000);
+  const restored = saveAction(
+    destination,
+    old,
+    { type: "restore", backup },
+    11000,
+  );
+  assert.notEqual(restored.id, old.id);
+  assert.notEqual(restored.id, saved.id);
+  assert.equal(restored.version, 0);
+  assert.equal(restored.name, saved.name);
+  assert.deepEqual(restored.colony, advance(saved.colony, 11000));
+  assert.deepEqual(
+    openSave(destination, 12000).colony,
+    advance(saved.colony, 12000),
+  );
+  assert.throws(() => saveAction(destination, old, hatch, 12000), /stale/);
+});
+test("restores cannot overwrite a newer revision or lose the original on write failure", () => {
+  const db = store();
+  const first = openSave(db, 0);
+  const backup = parseBackup(exportSave(first, 0));
+  const changed = saveAction(db, first, hatch, 0);
+  const action = { type: "restore", backup } as const;
+  assert.throws(() => saveAction(db, first, action, 0), /stale/);
+  db.setItem = () => {
+    throw Error("full");
+  };
+  assert.throws(() => saveAction(db, changed, action, 0), /full/);
+  assert.deepEqual(openSave(db, 0), changed);
+});
+test("rejects foreign, truncated and out-of-range backup files", () => {
+  const p = openSave(store(), 1000);
+  const file = JSON.parse(exportSave(p, 1000));
+  const { colony: c } = file;
+  for (const raw of [
+    "{",
+    "null",
+    JSON.stringify(p),
+    JSON.stringify({ ...file, format: "future" }),
+    JSON.stringify({ ...file, name: "!" }),
+  ])
+    assert.throws(() => parseBackup(raw));
+  for (const change of [
+    { stock: {} },
+    { at: Number.MAX_SAFE_INTEGER },
+    { ascensions: -1 },
+    { harvest: 1e201 },
+    { stock: { ...c.stock, metabolism: 101 } },
+    { stock: { ...c.stock, hatchery: 0.5 } },
+    { stock: { ...c.stock, invisiblehatchery: 0 } },
+    { stock: { ...c.stock, drone: -1 } },
+    { log: Array(21).fill(c.log[0]) },
+    { log: [{ time: 1000, id: "fake", quantity: 1 }] },
+    { log: [{ time: 1001, id: "start", quantity: 1 }] },
+  ])
+    assert.throws(() =>
+      parseBackup(JSON.stringify({ ...file, colony: { ...c, ...change } })),
+    );
+});
+test("a full activity log travels with the save and zero quantities are invalid", () => {
+  const p = openSave(store(), 0);
+  p.colony.log = Array.from({ length: 20 }, (_, i) => ({
+    id: "drone",
+    time: 0,
+    quantity: i + 1,
+  }));
+  assert.deepEqual(parseBackup(exportSave(p, 0)).colony.log, p.colony.log);
+  p.colony.log[0].quantity = 0;
+  assert.throws(() => parseBackup(exportSave(p, 0)));
 });

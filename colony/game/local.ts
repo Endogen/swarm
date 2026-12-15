@@ -2,6 +2,7 @@ import {
   advance,
   ascend,
   buy,
+  catalog,
   limit,
   start,
   type Colony,
@@ -10,25 +11,54 @@ import {
 import { validName, type Action, type Player } from "./protocol.ts";
 
 export const saveKey = "swarm.vesper.solo.v1";
+export type Backup = Pick<Player, "name" | "colony">;
+export type LocalAction = Action | { type: "restore"; backup: Backup };
 type Store = Pick<Storage, "getItem" | "setItem">;
 const stockKeys = Object.keys(start(0).stock);
+const levels = catalog.filter((item) => item.group !== "Units");
+const logIds = new Set(["start", "ascend", ...catalog.map((item) => item.id)]);
 const count = (n: number) => Number.isSafeInteger(n) && n >= 0;
+const level = (n: number) => count(n) && n <= 100;
 const amount = (n: number) => Number.isFinite(n) && n >= 0 && n <= limit;
-function validEntry(entry: LogEntry) {
+function validEntry(entry: LogEntry, at: number) {
   return (
-    count(entry.time) && typeof entry.id === "string" && amount(entry.quantity)
+    count(entry.time) &&
+    entry.time <= at &&
+    logIds.has(entry.id) &&
+    amount(entry.quantity) &&
+    entry.quantity > 0
+  );
+}
+function validStock(stock: Colony["stock"]) {
+  return (
+    stock.invisiblehatchery === 1 &&
+    stockKeys.every((key) => amount(stock[key])) &&
+    levels.every(({ id }) => level(stock[id]))
   );
 }
 function validColony(c: Colony) {
   return (
     count(c.at) &&
-    count(c.ascensions) &&
-    c.ascensions <= 100 &&
+    Number.isFinite(new Date(c.at).getTime()) &&
+    level(c.ascensions) &&
     amount(c.harvest) &&
-    stockKeys.every((key) => amount(c.stock[key])) &&
+    validStock(c.stock) &&
     Array.isArray(c.log) &&
-    c.log.every(validEntry)
+    c.log.length <= 20 &&
+    c.log.every((entry) => validEntry(entry, c.at))
   );
+}
+export function exportSave(player: Player, now: number) {
+  return JSON.stringify({
+    format: saveKey,
+    name: player.name,
+    colony: advance(player.colony, now),
+  });
+}
+export function parseBackup(raw: string): Backup {
+  const { format, name, colony } = JSON.parse(raw);
+  if (format !== saveKey || !validColony(colony)) throw Error("corrupt");
+  return { name: validName(name), colony };
 }
 function decode(raw: string): Player {
   try {
@@ -64,13 +94,22 @@ export function openSave(store: Store, now: number): Player {
 export function saveAction(
   store: Store,
   shown: Player,
-  action: Action,
+  action: LocalAction,
   now: number,
 ) {
   const raw = store.getItem(saveKey);
   const player = raw === null ? undefined : decode(raw);
   if (!player || player.id !== shown.id || player.version !== shown.version)
     throw Error("stale");
+
+  // A fresh identity invalidates pending orders even for the same revision.
+  if (action.type === "restore")
+    return write(store, {
+      id: crypto.randomUUID(),
+      version: 0,
+      name: action.backup.name,
+      colony: advance(action.backup.colony, now),
+    });
 
   player.colony = advance(player.colony, now);
   switch (action.type) {
