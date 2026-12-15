@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { workers, scouts } from "../game/catalog.ts";
 import {
   catalog,
   start,
@@ -10,8 +11,25 @@ import {
   ascend,
 } from "../game/model.ts";
 
-test("original unit tables supply the ranked economy", () => {
-  assert.equal(catalog.filter((x) => x.group === "Units").length, 31);
+test("the shared catalog preserves the worker chain and territory tiers", () => {
+  assert.equal(workers.length, 20);
+  assert.equal(scouts.length, 11);
+  for (const [index, unit] of workers.entries()) {
+    assert.equal(unit.tier, index + 1);
+    assert.equal(unit.output, index === 0 ? "meat" : workers[index - 1].id);
+    assert.equal(unit.rate, unit.tier);
+  }
+  for (const [index, unit] of scouts.entries()) {
+    assert.equal(unit.tier, index + 1);
+    assert.equal(unit.output, "territory");
+  }
+  for (const item of catalog) {
+    if (item.group === "Units") assert.equal(item.cost.larva, 1);
+    else assert.equal(item.tier, 0);
+  }
+});
+
+test("a new colony starts with enough biomass and larvae for three drones", () => {
   const home = start(1000);
   assert.equal(home.stock.meat, 35);
   assert.equal(home.stock.larva, 10);
