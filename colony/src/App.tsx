@@ -16,6 +16,8 @@ import {
 } from "lucide-react";
 import "@fontsource-variable/inter";
 import "@fontsource-variable/space-grotesk";
+import { solo } from "./edition.ts";
+import { useSolo } from "./solo.ts";
 import { useSession } from "./session.ts";
 import { useGuide, type Guide } from "./guide.ts";
 import { Overview, Workshop, Resources, type Controls } from "./Colony.tsx";
@@ -57,6 +59,13 @@ function useSetting(key: string, fallback: boolean) {
 }
 const tabs = { Colony: IconHexagons, Evolution: Dna, Leaderboard: Trophy };
 type Page = keyof typeof tabs;
+const pages = (Object.keys(tabs) as Page[]).filter(
+  (page) => !solo || page !== "Leaderboard",
+);
+const useGame = solo ? useSolo : useSession;
+const savedLabel = solo ? "solo.saved" : "status.saved";
+const loadingLabel = solo ? "solo.loading" : "loading.connecting";
+const privacyLabel = solo ? "solo.privacy" : "settings.privacy";
 function Evolution({ c, act, busy }: Controls) {
   const [confirm, set] = useState(false);
   const ready = c.stock.energy >= ascensionCost && c.ascensions < 100;
@@ -146,7 +155,7 @@ function Header({
           SWARM
         </button>
         <nav>
-          {(Object.keys(tabs) as Page[]).map((key) => {
+          {pages.map((key) => {
             const Icon = tabs[key];
             return (
               <button
@@ -212,11 +221,7 @@ function Status({ offline, busy }: { offline: boolean; busy: boolean }) {
       <span>
         <Check />{" "}
         {t(
-          offline
-            ? "status.reconnecting"
-            : busy
-              ? "status.saving"
-              : "status.saved",
+          offline ? "status.reconnecting" : busy ? "status.saving" : savedLabel,
         )}
       </span>
       <a href="https://github.com/Endogen/swarm">Swarm Simulator · GPLv3</a>
@@ -261,7 +266,7 @@ function Content({
         </>
       )}
       {page === "Evolution" && <Evolution key={c.ascensions} {...controls} />}
-      {page === "Leaderboard" && <Board id={me.id} />}
+      {!solo && page === "Leaderboard" && <Board id={me.id} />}
     </>
   );
 }
@@ -277,7 +282,7 @@ export function App() {
     problem,
     clear,
     rank,
-  } = useSession(page === "Leaderboard");
+  } = useGame(page === "Leaderboard");
   const { guide, hinted } = usePageGuide(page, c);
   const [modal, open] = useState(false);
   // Text is looked up when rendering, so switching only needs a re-render.
@@ -300,7 +305,7 @@ export function App() {
     return (
       <div className="loading">
         <IconAlienFilled />
-        {t(problem ?? "loading.connecting")}
+        {t(problem ?? loadingLabel)}
       </div>
     );
   const me: Standing = { ...c, id: player.id, name: player.name };
@@ -347,7 +352,7 @@ export function App() {
               </button>
             </div>
             {error && <p role="alert">{error}</p>}
-            <p>{t("settings.privacy")}</p>
+            <p>{t(privacyLabel)}</p>
           </form>
           <h3 className="preferences">{t("settings.preferences")}</h3>
           <label className="setting">

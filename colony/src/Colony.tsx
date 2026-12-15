@@ -34,17 +34,20 @@ import {
 } from "../game/model.ts";
 import { format, short } from "../game/rank.ts";
 import type { Action } from "../game/protocol.ts";
+import { solo } from "./edition.ts";
 import { Art } from "./common.tsx";
 import { t, rich, name, noun, description, language } from "./i18n.ts";
 import type { Guide, Lesson } from "./guide.ts";
 
 export type Controls = { c: Colony; act: (a: Action) => void; busy: boolean };
 export function World({
+  harvest,
   motion,
   population,
   rank,
   showBoard,
 }: {
+  harvest: number;
   motion: boolean;
   population: number;
   rank: number;
@@ -67,7 +70,7 @@ export function World({
       <div className="worldContent">
         <div className="eyebrow">
           <Orbit size={16} />
-          {t("world.homeworld")}
+          {t(solo ? "solo.title" : "world.homeworld")}
         </div>
         <h1>Vesper Prime</h1>
         <div className="summary">
@@ -77,14 +80,23 @@ export function World({
             </span>
             <strong>{format(population)}</strong>
           </div>
-          <button onClick={showBoard}>
-            <span>
-              <Trophy /> {t("world.rank")}
-            </span>
-            <strong>
-              {rank ? "#" + rank : "–"} <ArrowUpRight size={17} />
-            </strong>
-          </button>
+          {solo ? (
+            <div>
+              <span>
+                <Art id="meat" /> {t("metric.harvest")}
+              </span>
+              <strong>{format(harvest)}</strong>
+            </div>
+          ) : (
+            <button onClick={showBoard}>
+              <span>
+                <Trophy /> {t("world.rank")}
+              </span>
+              <strong>
+                {rank ? "#" + rank : "–"} <ArrowUpRight size={17} />
+              </strong>
+            </button>
+          )}
         </div>
       </div>
       <button
@@ -126,7 +138,10 @@ export function Overview({
   return (
     <>
       <section className="panel overview" ref={ref}>
-        <World {...{ motion, population, rank, showBoard }} />
+        <World
+          harvest={c.harvest}
+          {...{ motion, population, rank, showBoard }}
+        />
         <Resources c={c} />
       </section>
       {/* A compact copy of the resources stays in view while scrolling. */}

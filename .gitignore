@@ -8,3 +8,4 @@
 **/.metrics/
 /colony/coverage/
 /colony/target/
+/colony/dist-solo/

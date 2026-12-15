@@ -1,0 +1,165 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
+import { App } from "../src/App.tsx";
+import { saveKey } from "../game/local.ts";
+import { setLanguage } from "../src/i18n.ts";
+
+vi.mock("../src/edition.ts", () => ({ solo: true }));
+const network = vi.fn();
+const press = (name: string) =>
+  fireEvent.click(screen.getByRole("button", { name }));
+beforeEach(() => {
+  vi.stubGlobal("matchMedia", () => ({ matches: true }));
+  vi.stubGlobal("fetch", network);
+  HTMLDialogElement.prototype.showModal ??= function () {
+    this.open = true;
+  };
+});
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+  localStorage.clear();
+  setLanguage("en");
+  expect(network).not.toHaveBeenCalled();
+});
+it("plays solo across reloads without any server or leaderboard", async () => {
+  vi.spyOn(Date, "now").mockReturnValue(1000);
+  const view = render(<App />);
+  await screen.findByText("Vesper Prime");
+  expect(screen.queryByText("Leaderboard")).toBeNull();
+  expect(screen.queryByText("Server rank")).toBeNull();
+  expect(screen.getByText("Saved in this browser")).toBeTruthy();
+  press("Max");
+  press("Hatch 3 Drones");
+  await screen.findByText("Hatched 3 drones");
+  press("Settings");
+  expect(screen.getByText(/Clearing site data/)).toBeTruthy();
+  fireEvent.change(screen.getByLabelText("Player name"), {
+    target: { value: "Vega" },
+  });
+  press("Save name");
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  view.unmount();
+  vi.mocked(Date.now).mockReturnValue(11000);
+  setLanguage("de");
+  const { container } = render(<App />);
+  await screen.findByText("Vega");
+  expect(screen.getByText("In diesem Browser gespeichert")).toBeTruthy();
+  expect(container.querySelector(".resource.meat strong")?.textContent).toBe(
+    "35",
+  );
+  expect(screen.getByText("Gesamtbiomasse")).toBeTruthy();
+  press("Evolution");
+  expect(screen.getByText("Gründe eine neue Kolonie")).toBeTruthy();
+});
+it("preserves a broken save and explains why play cannot start", async () => {
+  localStorage.setItem(saveKey, "broken");
+  render(<App />);
+  await screen.findByText(/could not be read/);
+  expect(localStorage.getItem(saveKey)).toBe("broken");
+});
+it("warns when browser storage is blocked", async () => {
+  vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+    throw new DOMException("blocked", "SecurityError");
+  });
+  render(<App />);
+  await screen.findByText(/Enable browser storage/);
+  expect(screen.queryByText("Saved in this browser")).toBeNull();
+});
+it("does not apply an order that cannot be saved", async () => {
+  render(<App />);
+  await screen.findByText("Vesper Prime");
+  vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+    throw new DOMException("full", "QuotaExceededError");
+  });
+  press("Hatch 1 Drone");
+  expect((await screen.findByRole("alert")).textContent).toContain(
+    "Could not save",
+  );
+  expect(screen.getByRole("heading", { name: "Drone 0" })).toBeTruthy();
+});
+it("updates the colony on a save in another tab and rejects a stale purchase", async () => {
+  render(<App />);
+  await screen.findByText("Vesper Prime");
+  const original = JSON.parse(localStorage.getItem(saveKey)!);
+  const updated = { ...original, version: 1, name: "Polaris" };
+  localStorage.setItem(saveKey, JSON.stringify(updated));
+  press("Hatch 1 Drone");
+  await screen.findByText("Polaris");
+  expect(screen.getByRole("alert").textContent).toContain("another tab");
+  expect(localStorage.getItem(saveKey)).toBe(JSON.stringify(updated));
+  localStorage.setItem(
+    saveKey,
+    JSON.stringify({ ...updated, name: "Vega", version: 2 }),
+  );
+  fireEvent(window, new StorageEvent("storage", { key: saveKey }));
+  await screen.findByText("Vega");
+  localStorage.clear();
+  fireEvent(window, new StorageEvent("storage", { key: null }));
+  await screen.findByText("Nova");
+});
+it("keeps local preferences separate from other sites on the same Pages domain", async () => {
+  localStorage.setItem("guide", JSON.stringify({ off: true, done: [] }));
+  render(<App />);
+  await screen.findByText("Vesper Prime");
+  expect(screen.queryByRole("note")).toBeTruthy();
+  press("Settings");
+  fireEvent.click(screen.getByLabelText("Beginner hints"));
+  expect(localStorage.getItem("guide")).toBe(
+    JSON.stringify({ off: true, done: [] }),
+  );
+  expect(screen.queryByRole("note")).toBeNull();
+});
+it("shows local production and keeps a name validation error in the dialog", async () => {
+  render(<App />);
+  await screen.findByText("Vesper Prime");
+  press("Max");
+  press("Hatch 3 Drones");
+  await screen.findByText("Hatched 3 drones");
+  await waitFor(() =>
+    expect(
+      document.querySelector(".resource.meat strong")?.textContent,
+    ).not.toBe("5"),
+  );
+  press("Settings");
+  fireEvent.change(screen.getByLabelText("Player name"), {
+    target: { value: "!!!" },
+  });
+  press("Save name");
+  expect((await screen.findByRole("alert")).textContent).toContain("letters");
+  expect(screen.getByRole("dialog")).toBeTruthy();
+});
+it("waits for the local save lock before confirming a purchase", async () => {
+  render(<App />);
+  await screen.findByText("Vesper Prime");
+  let release!: () => void;
+  const waiting = new Promise<void>((done) => {
+    release = done;
+  });
+  const request = vi.fn(async (_key: string, task: () => unknown) => {
+    await waiting;
+    return task();
+  });
+  vi.stubGlobal("navigator", { locks: { request } });
+  press("Hatch 1 Drone");
+  expect(screen.queryByText("Saving…")).toBeTruthy();
+  expect(screen.queryByText("Hatched 1 drone")).toBeNull();
+  release();
+  await screen.findByText("Hatched 1 drone");
+  expect(screen.getByText("Saved in this browser")).toBeTruthy();
+});
+it("distinguishes browser failures from a damaged save", async () => {
+  vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+    throw Error("storage denied");
+  });
+  render(<App />);
+  await screen.findByText(/Enable browser storage/);
+});

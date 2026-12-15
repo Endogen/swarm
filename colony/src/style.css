@@ -313,7 +313,7 @@ main {
   justify-items: start;
   gap: 5px;
 }
-.summary button {
+.summary > :nth-child(2) {
   border-left: 1px solid #ffffff36;
   margin-left: 30px;
   padding-left: 30px;
@@ -325,6 +325,9 @@ main {
   font-size: 13px;
   font-weight: 500;
   color: #c5d1e1;
+}
+.summary .art {
+  font-size: 16px;
 }
 .summary svg {
   width: 16px;
@@ -1201,7 +1204,7 @@ tbody tr:hover,
   .world {
     background-position: 66% 30%;
   }
-  .summary button {
+  .summary > :nth-child(2) {
     margin-left: 18px;
     padding-left: 18px;
   }

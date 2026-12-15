@@ -21,6 +21,17 @@ export const de: Record<Key, string> = {
   "status.reconnecting": "Verbinde neu",
   "status.saving": "Speichere…",
   "status.saved": "Auf dem Server gespeichert",
+  "solo.title": "Einzelspieler",
+  "solo.loading": "Lokale Kolonie wird geöffnet…",
+  "solo.saved": "In diesem Browser gespeichert",
+  "solo.privacy":
+    "Deine Kolonie und dein Name bleiben in diesem Browser. Wenn du die Websitedaten löschst, geht dein Spielstand verloren.",
+  "solo.unavailable":
+    "Lokaler Spielstand nicht verfügbar. Erlaube das Speichern von Websitedaten oder gib Speicherplatz frei und lade die Seite neu.",
+  "solo.corrupt":
+    "Dein Spielstand konnte nicht gelesen werden. Die ursprünglichen Daten sind noch in diesem Browser.",
+  "solo.writeError":
+    "Änderung nicht gespeichert. Prüfe den Browserspeicher und versuche es erneut.",
   "dialog.close": "Schließen",
 
   "world.homeworld": "Heimatwelt",

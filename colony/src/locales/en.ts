@@ -20,6 +20,17 @@ export const en = {
   "status.reconnecting": "Reconnecting",
   "status.saving": "Saving…",
   "status.saved": "Saved on server",
+  "solo.title": "Single player",
+  "solo.loading": "Opening local colony…",
+  "solo.saved": "Saved in this browser",
+  "solo.privacy":
+    "Your colony and name stay in this browser. Clearing site data removes your save.",
+  "solo.unavailable":
+    "Could not open a local save. Enable browser storage or free up space, then reload.",
+  "solo.corrupt":
+    "Your local save could not be read. The original data is still in this browser.",
+  "solo.writeError":
+    "Could not save your change. Check browser storage and try again.",
   "dialog.close": "Close",
 
   "world.homeworld": "Homeworld",

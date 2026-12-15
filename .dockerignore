@@ -13,3 +13,4 @@ colony/data
 colony/target
 colony/coverage
 colony/.metrics
+colony/dist-solo
