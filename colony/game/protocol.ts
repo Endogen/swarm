@@ -30,3 +30,12 @@ export type Action =
   | { type: "buy"; id: string; order: Order }
   | { type: "ascend" }
   | { type: "rename"; name: string };
+
+export function validName(value: unknown) {
+  if (
+    typeof value !== "string" ||
+    !/^[a-zA-Z0-9][a-zA-Z0-9 _-]{1,19}$/.test(value.trim())
+  )
+    throw Error("Use 2–20 letters, digits, spaces, underscores or dashes.");
+  return value.trim();
+}

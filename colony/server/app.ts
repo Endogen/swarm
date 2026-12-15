@@ -10,6 +10,7 @@ import helmet from "helmet";
 import { rateLimit } from "express-rate-limit";
 import { start, advance, buy, ascend, type Colony } from "../game/model.ts";
 import { stats, byMetric, metrics, type Metric } from "../game/rank.ts";
+import { validName } from "../game/protocol.ts";
 import type {
   BoardPage,
   BoardRow,
@@ -58,14 +59,6 @@ function standing({
 }): Standing {
   const { at, ascensions, harvest, stock } = colony;
   return { id, name, at, ascensions, harvest, stock };
-}
-function validName(value: unknown) {
-  if (
-    typeof value !== "string" ||
-    !/^[a-zA-Z0-9][a-zA-Z0-9 _-]{1,19}$/.test(value.trim())
-  )
-    throw Error("Use 2–20 letters, digits, spaces, underscores or dashes.");
-  return value.trim();
 }
 function apply(p: Player, body: Record<string, unknown>) {
   switch (body.type) {
