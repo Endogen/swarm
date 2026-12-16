@@ -120,20 +120,35 @@ function pageOf(
   return body;
 }
 
-export function leaderboard(db: DatabaseSync, standings: () => Standings) {
+export function leaderboard(
+  db: DatabaseSync,
+  standings: () => Promise<Standings>,
+) {
   const { sample, yesterday } = history(db);
-  function ranked(metric: Metric) {
-    const s = standings();
+  async function ranked(metric: Metric) {
+    const s = await standings();
     sample(s);
     return (s.sorted[metric] ??= order(s.rows, metric));
   }
-  function rankOf(id: string) {
-    const { index, ranks } = ranked("harvest");
+  async function rankOf(id: string) {
+    const { index, ranks } = await ranked("harvest");
     const i = index.get(id);
     return i === undefined ? 0 : ranks[i];
   }
-  function board(id: string, metric: Metric, query: string, limit: number) {
-    return pageOf(ranked(metric), yesterday(metric), id, metric, query, limit);
+  async function board(
+    id: string,
+    metric: Metric,
+    query: string,
+    limit: number,
+  ) {
+    return pageOf(
+      await ranked(metric),
+      yesterday(metric),
+      id,
+      metric,
+      query,
+      limit,
+    );
   }
   return { rankOf, board };
 }

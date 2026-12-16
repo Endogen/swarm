@@ -11,10 +11,11 @@ import helmet from "helmet";
 import { rateLimit } from "express-rate-limit";
 import { start, advance, buy, ascend, type Colony } from "../game/model.ts";
 import { biomassCutover, restoreColony } from "./migration.ts";
-import { leaderboard, type Standings } from "./standings.ts";
-import { scores, stats, metrics, type Metric } from "../game/rank.ts";
+import { projections } from "./projection.ts";
+import { leaderboard } from "./standings.ts";
+import { stats, metrics, type Metric } from "../game/rank.ts";
 import { validName } from "../game/protocol.ts";
-import type { Player, Standing, Stats } from "../game/protocol.ts";
+import type { Player, Standing } from "../game/protocol.ts";
 
 export type Options = {
   // How long computed standings stay valid. Purchases no longer invalidate
@@ -23,7 +24,6 @@ export type Options = {
   // New colonies allowed per client IP per hour.
   signupsPerHour?: number;
 };
-type Row = Standing & Stats;
 function read(row: Record<string, unknown>, cutover: number): Player {
   return {
     id: String(row.id),
@@ -138,18 +138,18 @@ export function openServer(file: string, options: Options = {}) {
     });
   });
   app.use("/api/devices", access.router);
-  const session = (_req: Request, res: Response) => {
+  const session = async (_req: Request, res: Response) => {
     const player: Player = res.locals.player;
     res.json({
       ...player,
-      rank: rankOf(player.id),
+      rank: await rankOf(player.id),
       linked: !!res.locals.device,
     });
   };
   app.route("/api/session").get(session).post(session);
-  app.get("/api/board", (req, res) => {
+  app.get("/api/board", async (req, res) => {
     const { metric, query, limit } = boardParams(req);
-    res.json(board(res.locals.player.id, metric, query, limit));
+    res.json(await board(res.locals.player.id, metric, query, limit));
   });
   app.get("/api/player/:id", (req, res) => {
     const s = colonies.get(req.params.id);
@@ -188,7 +188,7 @@ export function openServer(file: string, options: Options = {}) {
     }
     if (!saved.changes) return res.sendStatus(409);
     remember(player);
-    session(req, res);
+    return session(req, res);
   });
   app.use(handleError);
   return { app, db };
@@ -229,54 +229,11 @@ function createRankings(db: DatabaseSync, refreshMs: number, cutover: number) {
   const colonies = loadColonies(db, cutover);
   const remember = (p: Player) => colonies.set(p.id, standing(p));
 
-  const project = (s: Standing, now: number): Row =>
-    scores(
-      stats(
-        standing({
-          id: s.id,
-          name: s.name,
-          colony: advance({ ...s, log: [] }, now),
-        }),
-      ),
-    );
-  // Small servers rebuild in one go. Larger ones rebuild in slices between
-  // requests and keep serving the previous standings until the new set is
-  // complete, so the event loop never stalls for long.
-  const slice = 2000;
-  let current: Standings | undefined;
-  let building = false;
-  function rebuild() {
-    const now = Date.now();
-    const list = [...colonies.values()].filter(eligible);
-    if (!current || list.length <= slice) {
-      current = { at: now, rows: list.map((s) => project(s, now)), sorted: {} };
-      return;
-    }
-    building = true;
-    const rows: Row[] = [];
-    const step = () => {
-      const end = Math.min(list.length, rows.length + slice);
-      for (let i = rows.length; i < end; i++) rows.push(project(list[i], now));
-      if (rows.length < list.length) return void setImmediate(step);
-      current = { at: now, rows, sorted: {} };
-      building = false;
-    };
-    setImmediate(step);
-  }
-  function needsRefresh(s: Standings) {
-    return !building && Date.now() - s.at >= refreshMs;
-  }
-  function standings() {
-    if (!current || needsRefresh(current)) rebuild();
-    return current!;
-  }
-  return { colonies, remember, ...leaderboard(db, standings) };
-}
-
-function eligible(s: Standing) {
-  // A new guest has only larvae and starting biomass. Only a drone purchase
-  // can start production. Harvest survives all later spending and resets.
-  return s.harvest > 0 || s.stock.drone > 0 || s.ascensions > 0;
+  return {
+    colonies,
+    remember,
+    ...leaderboard(db, projections(colonies, refreshMs)),
+  };
 }
 
 function createApp() {
