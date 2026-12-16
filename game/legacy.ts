@@ -59,17 +59,35 @@ function extraHatches(item: Item, quantity: number, current: boolean) {
   return item.cost[item.output] * quantity;
 }
 
+// Structures and upgrades never lose levels within a run. Their present
+// levels prove every geometric payment, even after the log rolls over.
+// For older runs only count the minimum cost of the retained purchases.
+function knownTerritory(c: Colony) {
+  let total = c.stock.territory;
+  for (const item of catalog) {
+    if (item.cost.territory)
+      total += (item.cost.territory * (4 ** c.stock[item.id] - 1)) / 3;
+  }
+  const levels = new Map<string, number>();
+  const reset = c.log.findIndex((e) => e.id === "ascend");
+  if (reset < 0) return total;
+  for (const { id } of c.log.slice(reset + 1)) {
+    if (id === "ascend") levels.clear();
+    const level = levels.get(id) ?? 0;
+    total += (items.get(id)?.cost.territory ?? 0) * 4 ** level;
+    levels.set(id, level + 1);
+  }
+  return total;
+}
 function lowerBounds(c: Colony, r: Records): Records {
   let current = true;
   let hatched = livingUnits(c.stock);
   let peak = Math.max(r.peak, biomassRate(c)),
-    highest = r.highest,
-    territory = c.stock.territory;
+    highest = r.highest;
   for (const { id, quantity } of c.log) {
     if (id === "ascend") current = false;
     const item = items.get(id);
     if (!item) continue;
-    territory += item.cost.territory ?? 0;
     hatched += extraHatches(item, quantity, current);
     if (!workers.includes(item)) continue;
     highest = Math.max(highest, item.tier);
@@ -81,7 +99,7 @@ function lowerBounds(c: Colony, r: Records): Records {
     hatched: Math.max(r.hatched, hatched),
     peak,
     highest,
-    territory: Math.max(r.territory, territory),
+    territory: Math.max(r.territory, knownTerritory(c)),
   };
 }
 

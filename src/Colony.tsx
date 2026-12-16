@@ -295,7 +295,13 @@ const goals = [
   ["synapse", 1],
 ] as const;
 function remainingGoals(c: Colony) {
-  return goals.filter(([id, n]) => c.stock[id] < n);
+  // Only workers are consumed. Every higher worker proves its prerequisite
+  // hatch goals in this run, even after the activity log rolls over.
+  const highest = workers.findLastIndex((w) => c.stock[w.id] > 0);
+  return goals.filter(([id, n]) => {
+    const tier = workers.findIndex((w) => w.id === id);
+    return c.stock[id] < n && (tier < 0 || tier >= highest);
+  });
 }
 function Goals({ c, focus }: { c: Colony; focus: (item: Item) => void }) {
   const left = remainingGoals(c);

@@ -131,6 +131,13 @@ function segment(c: Colony, dt: number) {
   return { ...end, dt: hi };
 }
 
+// Splitting an interval at a save can leave the result a few ulps
+// below an integer. Keep real fractional populations between purchases.
+function population(value: number) {
+  const whole = Math.round(value);
+  const tolerance = Math.min(1e-8, 2 * Number.EPSILON * value);
+  return Math.abs(value - whole) <= tolerance ? whole : value;
+}
 function cascade(c: Colony, dt: number) {
   let earned = 0;
   let stock = c.stock;
@@ -140,6 +147,7 @@ function cascade(c: Colony, dt: number) {
     stock = step.stock;
     dt -= step.dt;
   }
+  for (const { id } of workers) stock[id] = population(stock[id]);
   return { stock, earned };
 }
 // Only divert new production. When a project ends mid-interval the
@@ -193,6 +201,20 @@ function affordable(balance: number, price: number) {
   if (count * price > balance) return count - step;
   return (count + step) * price <= balance ? count + step : count;
 }
+// At large populations adjacent representable totals can be many units
+// apart. Round Max down to a reachable total before pricing the order.
+function maxBatch(current: number, available: number) {
+  const count = Math.min(limit - current, available);
+  const total = current + count;
+  if (total <= Number.MAX_SAFE_INTEGER) return count;
+  const reachable =
+    total - current > count ? total - total * (Number.EPSILON / 2) : total;
+  return Math.floor(reachable - current);
+}
+function imprecise(current: number, quantity: number) {
+  const total = current + quantity;
+  return total > Number.MAX_SAFE_INTEGER && total - current !== quantity;
+}
 export function quote(c: Colony, id: string, order: Order) {
   const item = lookup(id);
   const flat = item.group === "Units";
@@ -202,15 +224,13 @@ export function quote(c: Colony, id: string, order: Order) {
     ...entries.map(([key, n]) => affordable(c.stock[key], n * factor)),
   );
   const max = flat
-    ? Math.min(limit - c.stock[id], available)
+    ? maxBatch(c.stock[id], available)
     : Math.min(1, available, 100 - c.stock[id]);
   const quantity = order === "max" ? Math.max(1, max) : order;
   const cost = Object.fromEntries(
     entries.map(([k, n]) => [k, n * quantity * factor]),
   );
-  // At large populations a small purchase can round back to the same
-  // count. Do not spend resources or record an order in that case.
-  const tooSmall = c.stock[id] + quantity === c.stock[id];
+  const tooSmall = imprecise(c.stock[id], quantity);
   return {
     quantity,
     cost,

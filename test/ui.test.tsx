@@ -21,7 +21,7 @@ import {
 import { App } from "../src/App.tsx";
 import { Board } from "../src/Board.tsx";
 import { eta, Resources, Workshop } from "../src/Colony.tsx";
-import { advance, buy, start } from "../game/model.ts";
+import { ascend, advance, buy, start } from "../game/model.ts";
 import { rank, stats, format, short, type Metric } from "../game/rank.ts";
 import { detectLanguage, setLanguage } from "../src/i18n.ts";
 import type { Standing } from "../game/protocol.ts";
@@ -1235,4 +1235,23 @@ it("forecasts spendable biomass when project funding ends", () => {
   c.harvest = 1e200;
   c.projects = { active: "hive", elapsed: { hive: 1796000 } };
   expect(eta(c, { meat: 34 })).toEqual({ seconds: 10 });
+});
+
+it("keeps earlier hatch goals after spending a worker tier until ascension", () => {
+  const c = buy(
+    buy(advance(buy(start(0), "drone", 3), 600000), "drone", 97),
+    "queen",
+    1,
+  );
+  const view = render(<Workshop c={c} act={() => {}} busy={false} />);
+  const goals = () => document.querySelector(".goals")!.textContent;
+  expect(goals()).not.toContain("Grow your swarm");
+  c.stock.queen = 1000;
+  c.stock.meat = 1e10;
+  const nest = buy(c, "nest", 1);
+  view.rerender(<Workshop c={nest} act={() => {}} busy={false} />);
+  expect(goals()).not.toContain("Automate drone growth");
+  nest.stock.energy = 1000;
+  view.rerender(<Workshop c={ascend(nest)} act={() => {}} busy={false} />);
+  expect(goals()).toContain("Grow your swarm");
 });

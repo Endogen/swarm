@@ -9,7 +9,9 @@ import {
   exportSave,
   parseBackup,
 } from "../game/local.ts";
-import { advance } from "../game/model.ts";
+import { earnedTitle } from "../game/projects.ts";
+import { restoreColony } from "../server/migration.ts";
+import { advance, buy, start } from "../game/model.ts";
 
 function store() {
   const values = new Map<string, string>();
@@ -446,4 +448,27 @@ test("legacy logs recover completed ascension times and pre-reset achievements",
   assert.equal(load()?.highest, 1);
   assert.equal(load()?.fastest, undefined);
   assert.equal(load()?.runStart, 10600000);
+});
+
+test("partial legacy histories recover scaled territory costs even when purchases drop out of the log", () => {
+  let c = buy(advance(buy(start(0), "drone", 1), 800000), "swarmling", 1);
+  c = advance(c, c.at + 48715000);
+  for (let i = 0; i < 5; i++) c = buy(c, "incubation", 1);
+  for (let i = 0; i < 14; i++) c = buy(c, "drone", 1);
+  const expected = c.records!.territory;
+  assert.equal(expected, 3410.05);
+  delete c.records;
+  const load = () =>
+    parseBackup(
+      exportSave({ id: "a", version: 0, name: "Vega", colony: c }, c.at),
+    ).colony;
+  assert.equal(load().records?.territory, expected);
+  c = load();
+  for (let i = 0; i < 20; i++) c = buy(c, "drone", 1);
+  assert.equal(load().records?.territory, expected);
+  assert.ok(earnedTitle(load(), "explorer"));
+  assert.equal(
+    restoreColony(JSON.stringify(c), c.at).records?.territory,
+    expected,
+  );
 });

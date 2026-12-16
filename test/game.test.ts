@@ -1,3 +1,5 @@
+import { command } from "../game/projects.ts";
+import { size } from "../game/rank.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { workers, scouts } from "../game/catalog.ts";
@@ -241,4 +243,47 @@ test("a same-tick ascension record is preserved across subsequent runs", () => {
   const next = advance(ascend(c), 1000);
   next.stock.energy = 1000;
   assert.equal(ascend(next).records?.fastest, 0);
+});
+
+test("equipping a title cannot break an exact drone count, rank or purchase", () => {
+  const c = buy(
+    buy(advance(buy(start(0), "drone", 3), 5000000), "drone", 497),
+    "queen",
+    5,
+  );
+  const dressed = command(advance(c, c.at + 102), {
+    type: "title",
+    id: "pioneer",
+  });
+  const a = advance(c, c.at + 10000),
+    b = advance(dressed, c.at + 10000);
+  assert.equal(b.stock.drone, 100);
+  assert.equal(
+    size({ ...a, id: "a", name: "Atlas" }),
+    size({ ...b, id: "b", name: "Zion" }),
+  );
+  assert.equal(buy(b, "queen", 1).stock.drone, 0);
+  assert.equal(quote(advance(dressed, c.at + 9999), "queen", 1).canBuy, false);
+});
+test("fixed batches reject both directions of rounding and Max charges the actual gain", () => {
+  const c = start(0);
+  Object.assign(c.stock, { drone: 1e17, meat: 1e5, larva: 1000 });
+  for (const n of [10, 100]) {
+    assert.equal(quote(c, "drone", n).canBuy, false);
+    assert.throws(() => buy(c, "drone", n));
+  }
+  for (const available of [1000, 998, 32, 31, 16, 15]) {
+    c.stock.larva = available;
+    const expected = Math.floor(available / 16) * 16;
+    const q = quote(c, "drone", "max");
+    assert.equal(q.canBuy, expected > 0);
+    if (!expected) continue;
+    const next = buy(c, "drone", "max");
+    assert.equal(next.stock.drone - c.stock.drone, expected);
+    assert.equal(q.quantity, expected);
+    assert.equal(next.log[0].quantity, expected);
+    assert.equal(next.stock.meat, c.stock.meat - expected * 10);
+  }
+  c.stock.drone = 0.23;
+  assert.equal(quote(c, "drone", 1).canBuy, true);
 });
