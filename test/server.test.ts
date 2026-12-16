@@ -234,3 +234,149 @@ test("an order from an old tab cannot spend another colony's matching revision",
   assert.equal(misplaced.status, 409);
   assert.equal((await api.request("action", a.cookie, order)).status, 200);
 });
+
+test("a one-time code signs in a second browser without replacing either colony", async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "devices-"));
+  const file = join(dir, "test.sqlite");
+  let api = await serve(file);
+  t.after(() => {
+    api.close();
+    rmSync(dir, { recursive: true });
+  });
+  const a = await joinGame(api.request);
+  const b = await joinGame(api.request);
+  const playerId = a.player.id;
+  const issue = await api.request("devices/code", a.cookie, { playerId });
+  assert.equal(issue.status, 200);
+  assert.equal(issue.headers.get("cache-control"), "no-store");
+  const { code } = await issue.json();
+  assert.match(code, /^[0-9A-F]{4}(-[0-9A-F]{4}){2}$/);
+  const body = {
+    playerId: b.player.id,
+    code: code.toLowerCase().replaceAll("-", " "),
+  };
+  const attempts = await Promise.all(
+    [1, 2].map(() => api.request("devices/signin", b.cookie, body)),
+  );
+  assert.deepEqual(attempts.map((r) => r.status).sort(), [200, 400]);
+  const cookie = attempts.find((r) => r.ok)!.headers.get("set-cookie")!;
+  assert.match(cookie, /HttpOnly/);
+  assert.match(cookie, /SameSite=Strict/);
+  const link = cookie.split(";")[0];
+  const both = b.cookie + "; " + link;
+  api.close();
+  api = await serve(file);
+  const signedIn = await (await api.request("session", both)).json();
+  assert.equal(signedIn.id, playerId);
+  assert.equal(signedIn.linked, true);
+  assert.equal(
+    (await api.request("devices/signin", both, { playerId, code })).status,
+    409,
+  );
+  assert.equal(
+    (await api.request("devices/revoke", both, { playerId })).status,
+    409,
+  );
+  const order = { type: "buy", id: "drone", order: 2, version: 0, playerId };
+  const purchase = await (await api.request("action", both, order)).json();
+  assert.equal(purchase.linked, true);
+  assert.equal((await api.request("action", a.cookie, order)).status, 409);
+  const original = await (await api.request("session", a.cookie)).json();
+  assert.equal(original.colony.stock.drone, 2);
+  assert.equal(original.linked, false);
+  assert.equal(
+    (await (await api.request("board", both)).json()).you.id,
+    playerId,
+  );
+  const logout = await api.request("devices/signout", both, { playerId });
+  assert.equal(logout.status, 200);
+  assert.match(logout.headers.get("set-cookie")!, /Expires=Thu, 01 Jan 1970/);
+  assert.equal((await api.request("session", link)).status, 401);
+  assert.equal(
+    (await (await api.request("session", both)).json()).id,
+    b.player.id,
+  );
+  assert.equal(
+    (await api.request("devices/signin", b.cookie, body)).status,
+    400,
+  );
+});
+
+test("codes expire, rotate and are revoked together with linked sessions", async (t) => {
+  const api = await serve();
+  t.after(api.close);
+  const a = await joinGame(api.request),
+    b = await joinGame(api.request);
+  const playerId = a.player.id;
+  const issue = async () =>
+    (await (await api.request("devices/code", a.cookie, { playerId })).json())
+      .code;
+  const signin = (code: unknown) =>
+    api.request("devices/signin", b.cookie, { playerId: b.player.id, code });
+  assert.equal(
+    (await api.request("devices/code", "", { playerId })).status,
+    401,
+  );
+  assert.equal(
+    (await api.request("devices/code", b.cookie, { playerId })).status,
+    409,
+  );
+  assert.equal(
+    (await api.request("devices/signout", a.cookie, { playerId })).status,
+    409,
+  );
+  const first = await issue();
+  const second = await issue();
+  for (const invalid of [first, null, {}, "bad"]) {
+    const rejected = await signin(invalid);
+    assert.equal(rejected.status, 400);
+    assert.equal(rejected.headers.get("set-cookie"), null);
+  }
+  assert.equal(
+    (await api.request("devices/signin", a.cookie, { playerId, code: second }))
+      .status,
+    400,
+  );
+  const now = Date.now();
+  t.mock.method(Date, "now", () => now + 300000);
+  assert.equal((await signin(second)).status, 400);
+  const code = await issue();
+  assert.equal(
+    (await api.request("devices/signin", b.cookie, { playerId, code })).status,
+    409,
+  );
+  const joined = await signin(code);
+  const cookie = joined.headers.get("set-cookie")!.split(";")[0];
+  assert.equal((await api.request("session", cookie)).status, 200);
+  const pending = await issue();
+  assert.equal(
+    (await api.request("devices/revoke", a.cookie, { playerId })).status,
+    200,
+  );
+  assert.equal((await api.request("session", cookie)).status, 401);
+  assert.equal((await signin(pending)).status, 400);
+  assert.equal((await api.request("session", a.cookie)).status, 200);
+});
+
+test("linked sessions expire on the server and sign-in attempts are limited", async (t) => {
+  const api = await serve();
+  t.after(api.close);
+  const a = await joinGame(api.request),
+    b = await joinGame(api.request);
+  const { code } = await (
+    await api.request("devices/code", a.cookie, { playerId: a.player.id })
+  ).json();
+  const signin = () =>
+    api.request("devices/signin", b.cookie, { playerId: b.player.id, code });
+  const result = await signin();
+  const link = result.headers.get("set-cookie")!.split(";")[0];
+  for (let i = 1; i < 10; i++) assert.equal((await signin()).status, 400);
+  const rejected = await signin();
+  assert.equal(rejected.status, 429);
+  assert.equal(rejected.headers.get("set-cookie"), null);
+  const now = Date.now();
+  t.mock.method(Date, "now", () => now + 365 * 86400000);
+  assert.equal((await api.request("session", link)).status, 401);
+  assert.equal((await api.request("session", a.cookie)).status, 200);
+  assert.equal((await api.request("devices/code", a.cookie)).status, 409);
+});

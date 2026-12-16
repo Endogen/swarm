@@ -1,4 +1,5 @@
-import { randomBytes, randomUUID, createHash } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
+import { devices, hash, setSession } from "./devices.ts";
 import { DatabaseSync } from "node:sqlite";
 import express, {
   type Request,
@@ -33,15 +34,6 @@ type Standings = {
   sorted: Partial<Record<Metric, { rows: Row[]; rank: Map<string, number> }>>;
 };
 
-function sessionKey(req: Request) {
-  const token = req.headers.cookie?.match(
-    /(?:^|;\s*)swarm=([a-f0-9]{64})(?:;|$)/,
-  )?.[1];
-  return token && hash(token);
-}
-function hash(token: string) {
-  return createHash("sha256").update(token).digest("hex");
-}
 function read(row: Record<string, unknown>): Player {
   return {
     id: String(row.id),
@@ -97,9 +89,7 @@ export function openServer(file: string, options: Options = {}) {
   db.exec(`PRAGMA journal_mode=WAL;
  PRAGMA synchronous=NORMAL;
  CREATE TABLE IF NOT EXISTS players(id TEXT PRIMARY KEY, secret TEXT UNIQUE, name TEXT UNIQUE COLLATE NOCASE, version INTEGER, state TEXT)`);
-  const get = db.prepare(
-    "SELECT id,name,version,state FROM players WHERE secret=?",
-  );
+  const access = devices(db);
   const save = db.prepare(
     "UPDATE players SET name=?,state=?,version=? WHERE id=? AND version=?",
   );
@@ -117,12 +107,7 @@ export function openServer(file: string, options: Options = {}) {
         insert.run(id, hash(token), name, 0, JSON.stringify(colony));
         const p = { id, name, version: 0, colony };
         remember(p);
-        res.cookie("swarm", token, {
-          httpOnly: true,
-          sameSite: "strict",
-          secure: process.env.SECURE_COOKIE === "1",
-          maxAge: 365 * 86400000,
-        });
+        setSession(res, token);
         return p;
       } catch (e) {
         if (!duplicateName(e) || attempt >= 4) throw e;
@@ -145,8 +130,7 @@ export function openServer(file: string, options: Options = {}) {
     res.set("Cache-Control", "no-store");
     if (req.method === "POST" && (!req.is("application/json") || !req.body))
       return res.sendStatus(415);
-    const key = sessionKey(req);
-    const row = key && get.get(key);
+    const row = access.lookup(req, res);
     if (row) {
       res.locals.player = read(row);
       return next();
@@ -162,9 +146,14 @@ export function openServer(file: string, options: Options = {}) {
       next();
     });
   });
+  app.use("/api/devices", access.router);
   const session = (_req: Request, res: Response) => {
     const player: Player = res.locals.player;
-    res.json({ ...player, rank: rankOf(player.id) });
+    res.json({
+      ...player,
+      rank: rankOf(player.id),
+      linked: !!res.locals.device,
+    });
   };
   app.route("/api/session").get(session).post(session);
   app.get("/api/board", (req, res) => {
@@ -222,7 +211,7 @@ export function openServer(file: string, options: Options = {}) {
     }
     if (!saved.changes) return res.sendStatus(409);
     remember(player);
-    res.json({ ...player, rank: rankOf(player.id) });
+    session(req, res);
   });
   app.use(handleError);
   return { app, db };
