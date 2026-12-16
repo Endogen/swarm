@@ -16,6 +16,7 @@ import { brief, format, metrics, type Metric } from "../game/rank.ts";
 import type { BoardPage, BoardRow, Standing, Stats } from "../game/protocol.ts";
 import { Art, Modal } from "./common.tsx";
 import { request } from "./session.ts";
+import { Insignia } from "./Rewards.tsx";
 import { t, name, inSentence } from "./i18n.ts";
 
 const keys = Object.keys(metrics) as Metric[];
@@ -100,7 +101,10 @@ function Comparison({
         <div>
           <GitCompareArrows />
           <b>{t("board.you")}</b>
-          <b>{other.name}</b>
+          <b>
+            {other.name}
+            <Insignia c={other} />
+          </b>
         </div>
         {stats.map(({ label, a, b }) => (
           <div key={label}>
@@ -378,6 +382,7 @@ function Rows({
                 <span>{p.name}</span> <ArrowUpRight />
               </button>
             )}
+            <Insignia c={p} />
           </td>
           {columns.map((k) => (
             <td key={k} className={sort === k ? "win" : ""}>

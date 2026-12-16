@@ -36,20 +36,34 @@ import {
 } from "../game/model.ts";
 import { format, short } from "../game/rank.ts";
 import type { Action } from "../game/protocol.ts";
+import { Emblem, worldName } from "./Rewards.tsx";
 import { solo } from "./edition.ts";
 import { Art } from "./common.tsx";
 import { t, rich, name, noun, description, language } from "./i18n.ts";
 import type { Guide, Lesson } from "./guide.ts";
 
 export type Controls = { c: Colony; act: (a: Action) => void; busy: boolean };
+function WorldTitle({ c }: { c: Colony }) {
+  return (
+    <>
+      <div className="eyebrow">
+        {c.emblem ? <Emblem /> : <Orbit size={16} />}
+        {c.title
+          ? t(`title.${c.title}`)
+          : t(solo ? "solo.title" : "world.homeworld")}
+      </div>
+      <h1>{worldName(c.world)}</h1>
+    </>
+  );
+}
 export function World({
-  harvest,
+  c,
   motion,
   population,
   rank,
   showBoard,
 }: {
-  harvest: number;
+  c: Colony;
   motion: boolean;
   population: number;
   rank: number;
@@ -68,13 +82,9 @@ export function World({
   const [compact] = useState(population > 0);
   const state = expanded ? "expanded" : compact ? "compact" : "";
   return (
-    <div className={"world " + state} ref={holder}>
+    <div className={"world " + state} data-world={c.world} ref={holder}>
       <div className="worldContent">
-        <div className="eyebrow">
-          <Orbit size={16} />
-          {t(solo ? "solo.title" : "world.homeworld")}
-        </div>
-        <h1>Vesper Prime</h1>
+        <WorldTitle c={c} />
         <div className="summary">
           <div>
             <span>
@@ -87,7 +97,7 @@ export function World({
               <span>
                 <Art id="meat" /> {t("metric.harvest")}
               </span>
-              <strong>{format(harvest)}</strong>
+              <strong>{format(c.harvest)}</strong>
             </div>
           ) : (
             <button onClick={showBoard}>
@@ -140,10 +150,7 @@ export function Overview({
   return (
     <>
       <section className="panel overview" ref={ref}>
-        <World
-          harvest={c.harvest}
-          {...{ motion, population, rank, showBoard }}
-        />
+        <World c={c} {...{ motion, population, rank, showBoard }} />
         <Resources c={c} />
       </section>
       {/* A compact copy of the resources stays in view while scrolling. */}
@@ -601,6 +608,7 @@ export function Workshop({
 // bracket the first affordable instant, then refine to a fraction of a second.
 const yearSeconds = 365 * 86400;
 function growing(c: Colony, key: string) {
+  if (key === "meat" && c.projects?.active && c.stock.drone > 0) return true;
   const source = workers.findIndex((w) => w.output === key);
   return source >= 0 && workers.some((w, i) => i > source && c.stock[w.id] > 0);
 }

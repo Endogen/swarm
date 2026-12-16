@@ -68,6 +68,8 @@ const errors: Record<string, Key> = {
   "Invalid order": "error.invalid",
   "Unknown item": "error.invalid",
   "Invalid sign-in code": "device.invalid",
+  "Project unavailable": "error.project",
+  "Reward unavailable": "error.reward",
   "Unknown action": "error.invalid",
 };
 export function errorKey(message: string): Key {

@@ -3,6 +3,8 @@ import { workers } from "../game/catalog.ts";
 import { limit, type Colony } from "../game/model.ts";
 import { brief, format } from "../game/rank.ts";
 import { withRecords } from "../game/records.ts";
+import { Insignia, worldName } from "./Rewards.tsx";
+import { CollectionLink } from "./Projects.tsx";
 import { Art } from "./common.tsx";
 import { t, name } from "./i18n.ts";
 
@@ -23,7 +25,15 @@ function elapsed(ms: number) {
   return parts.slice(0, 2).join(" ") || t("time.s", { n: 0 });
 }
 
-export function Statistics({ c, player }: { c: Colony; player: string }) {
+export function Statistics({
+  c,
+  player,
+  open,
+}: {
+  c: Colony;
+  player: string;
+  open: () => void;
+}) {
   const r = withRecords(c).records!;
   const worker = workers[r.highest - 1];
   const items = [
@@ -62,9 +72,15 @@ export function Statistics({ c, player }: { c: Colony; player: string }) {
   ];
   return (
     <section className="records">
-      <h1>{t("records.title")}</h1>
-      <div className="panel recordsHero">
-        <div className="eyebrow">{player} · Vesper Prime</div>
+      <div className="projectHeader">
+        <h1>{t("records.title")}</h1>
+        <CollectionLink c={c} open={open} />
+      </div>
+      <div className="panel recordsHero" data-world={c.world}>
+        <div className="eyebrow">
+          {player} · {worldName(c.world)}
+        </div>
+        <Insignia c={c} />
         <strong>{format(c.harvest)}</strong>
         <span>{t("metric.harvest")}</span>
         {c.harvest >= limit && (

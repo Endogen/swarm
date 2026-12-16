@@ -559,3 +559,108 @@ it("replaces ascension instructions with a final multiplier at level 100", async
   press("Schließen");
   expect(screen.getByText("Maximale Aufstiegsstufe erreicht")).toBeTruthy();
 });
+it("collects a first title before late-game projects unlock", async () => {
+  render(<App />);
+  await screen.findByText("Vesper Prime");
+  press("Hatch 1 Drone");
+  await screen.findByText("Hatched 1 drone");
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Dismiss achievement" }),
+  );
+  expect(screen.queryByText(/Title unlocked/)).toBeNull();
+  press("Projects");
+  expect(screen.getByText(/Unlock projects at/)).toBeTruthy();
+  expect(
+    screen.queryByRole("button", { name: "Start Planetary Hive" }),
+  ).toBeNull();
+  press("Achievements");
+  press("Equip Pioneer");
+  await screen.findByRole("button", { name: "Remove Pioneer" });
+  press("Colony");
+  expect(screen.getByText("Pioneer")).toBeTruthy();
+  press("Stats");
+  expect(screen.getByText("Pioneer")).toBeTruthy();
+  press("Achievements");
+  press("Remove Pioneer");
+  await screen.findByRole("button", { name: "Equip Pioneer" });
+});
+it("saves funding and equips offline rewards in both languages", async () => {
+  const clock = vi.spyOn(Date, "now").mockReturnValue(1000);
+  const colony = start(1000);
+  colony.stock.drone = 1;
+  colony.harvest = 1e200;
+  localStorage.setItem(
+    saveKey,
+    JSON.stringify({ name: "Vega", id: "a", version: 0, colony }),
+  );
+  const view = render(<App />);
+  await screen.findByText("Vesper Prime");
+  press("Projects");
+  press("Start Planetary Hive");
+  await screen.findByRole("button", { name: "Pause Planetary Hive" });
+  clock.mockReturnValue(61000);
+  press("Pause Planetary Hive");
+  await screen.findByRole("button", { name: "Resume Planetary Hive" });
+  press("Resume Planetary Hive");
+  await screen.findByRole("button", { name: "Pause Planetary Hive" });
+  press("Colony");
+  press("Planetary Hive");
+  view.unmount();
+  clock.mockReturnValue(1801000);
+  render(<App />);
+  await screen.findByText("Vesper Prime");
+  press("Projects");
+  press("Use Amber Spire");
+  await screen.findByRole("button", { name: "Restore Vesper Prime" });
+  press("Achievements");
+  press("Equip Hive Sovereign");
+  await screen.findByRole("button", { name: "Remove Hive Sovereign" });
+  press("Colony");
+  expect(screen.getByText("Amber Spire")).toBeTruthy();
+  expect(screen.getByText("Hive Sovereign")).toBeTruthy();
+  cleanup();
+  setLanguage("de");
+  render(<App />);
+  await screen.findByText("Bernsteinspitze");
+  press("Projekte");
+  press("Erfolge");
+  expect(screen.getByText("Stockregent")).toBeTruthy();
+});
+it("announces newly earned titles and opens the collection", async () => {
+  render(<App />);
+  await screen.findByText("Vesper Prime");
+  expect(screen.queryByText(/Title unlocked/)).toBeNull();
+  press("Hatch 1 Drone");
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Title unlocked · Pioneer" }),
+  );
+  expect(screen.getByRole("button", { name: "Equip Pioneer" })).toBeTruthy();
+  expect(screen.queryByText(/Title unlocked/)).toBeNull();
+  press("Colony projects");
+  expect(screen.getByText("Planetary Hive")).toBeTruthy();
+});
+it("can switch funding and wear the orbital emblem independently of a title", async () => {
+  vi.spyOn(Date, "now").mockReturnValue(1000);
+  const colony = start(1000);
+  colony.harvest = 1e200;
+  colony.projects = { active: "hive", elapsed: { orbit: 7200000 } };
+  localStorage.setItem(
+    saveKey,
+    JSON.stringify({ name: "Vega", id: "a", version: 0, colony }),
+  );
+  render(<App />);
+  await screen.findByText("Vesper Prime");
+  press("Projects");
+  expect(screen.getByText("Hatch a drone to continue")).toBeTruthy();
+  press("Switch to Galactic Swarm");
+  await screen.findByRole("button", { name: "Pause Galactic Swarm" });
+  press("Equip emblem");
+  await screen.findByRole("button", { name: "Remove emblem" });
+  press("Colony");
+  expect(screen.getByRole("img", { name: "Orbital emblem" })).toBeTruthy();
+  press("Stats");
+  expect(screen.getByRole("img", { name: "Orbital emblem" })).toBeTruthy();
+  press("Projects");
+  press("Remove emblem");
+  await screen.findByRole("button", { name: "Equip emblem" });
+});

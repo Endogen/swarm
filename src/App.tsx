@@ -9,6 +9,7 @@ import {
   ChartNoAxesCombined,
   Trash2,
   Dna,
+  Telescope,
   Trophy,
   Volume2,
   VolumeX,
@@ -29,6 +30,7 @@ import { Overview, Workshop, Resources, type Controls } from "./Colony.tsx";
 import { ascensionCost, maxAscensions } from "../game/model.ts";
 import type { Standing, Action, Player } from "../game/protocol.ts";
 import { size, format } from "../game/rank.ts";
+import { ProjectStatus, Projects, UnlockNotice } from "./Projects.tsx";
 import { Statistics } from "./Statistics.tsx";
 import { Board } from "./Board.tsx";
 import { Art, Modal } from "./common.tsx";
@@ -66,11 +68,13 @@ function useSetting(key: string, fallback: boolean) {
 const tabs = {
   Colony: IconHexagons,
   Evolution: Dna,
+  Projects: Telescope,
   Stats: ChartNoAxesCombined,
   Leaderboard: Trophy,
 };
-type Page = keyof typeof tabs;
-const pages = (Object.keys(tabs) as Page[]).filter(
+type Tab = keyof typeof tabs;
+type Page = Tab | "Achievements";
+const pages = (Object.keys(tabs) as Tab[]).filter(
   (page) => !solo || page !== "Leaderboard",
 );
 type Game = ReturnType<typeof useSolo> | ReturnType<typeof useSession>;
@@ -184,7 +188,11 @@ function Header({
             return (
               <button
                 key={key}
-                aria-current={page === key ? "page" : undefined}
+                aria-current={
+                  (page === "Achievements" ? "Projects" : page) === key
+                    ? "page"
+                    : undefined
+                }
                 onClick={() => go(key)}
               >
                 <Icon />
@@ -272,6 +280,9 @@ function Content({
   const { c } = controls;
   return (
     <>
+      {page !== "Achievements" && (
+        <UnlockNotice key={page} c={c} open={() => go("Achievements")} />
+      )}
       {page === "Colony" && (
         <>
           <Overview
@@ -281,6 +292,7 @@ function Content({
             rank={rank}
             showBoard={() => go("Leaderboard")}
           />
+          <ProjectStatus c={c} open={() => go("Projects")} />
           <Workshop
             {...controls}
             motion={motion}
@@ -290,7 +302,12 @@ function Content({
         </>
       )}
       {page === "Evolution" && <Evolution key={c.ascensions} {...controls} />}
-      {page === "Stats" && <Statistics c={c} player={me.name} />}
+      {(page === "Projects" || page === "Achievements") && (
+        <Projects {...controls} collection={page === "Achievements"} go={go} />
+      )}
+      {page === "Stats" && (
+        <Statistics c={c} player={me.name} open={() => go("Achievements")} />
+      )}
       {!solo && page === "Leaderboard" && <Board id={me.id} />}
     </>
   );

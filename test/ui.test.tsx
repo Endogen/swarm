@@ -1230,3 +1230,9 @@ it("opens the direct sign-in link on a fresh device without registering a guest"
   press("Start a new colony");
   expect(replace).toHaveBeenCalledWith("/");
 });
+it("forecasts spendable biomass when project funding ends", () => {
+  const c = buy(start(0), "drone", 1);
+  c.harvest = 1e200;
+  c.projects = { active: "hive", elapsed: { hive: 1796000 } };
+  expect(eta(c, { meat: 34 })).toEqual({ seconds: 10 });
+});
