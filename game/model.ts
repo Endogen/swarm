@@ -7,6 +7,14 @@ import {
   type Item,
   type Stock,
 } from "./catalog.ts";
+import {
+  freshRecords,
+  produced,
+  biomassRate,
+  nextRun,
+  withRecords,
+  type Records,
+} from "./records.ts";
 export { catalog };
 export type Order = number | "max";
 export type LogEntry = { time: number; id: string; quantity: number };
@@ -16,6 +24,7 @@ export type Colony = {
   ascensions: number;
   harvest: number;
   log: LogEntry[];
+  records?: Records;
 };
 export const limit = 1e200;
 export const ascensionCost = 1000;
@@ -27,6 +36,7 @@ export function start(at: number): Colony {
     at,
     stock: { ...empty, ...initial },
     ascensions: 0,
+    records: freshRecords(at),
     harvest: 0,
     log: [{ time: at, id: "start", quantity: 1 }],
   };
@@ -64,14 +74,18 @@ function cascade(c: Colony, dt: number, stock: Stock) {
   for (let i = 0; i < workers.length; i++) {
     let amount = c.stock[workers[i].id];
     if (!amount) continue;
-    for (let j = i; j >= 0; j--) {
+    for (let j = i; j > 0; j--) {
       const unit = workers[j];
       amount = Math.min(limit, (amount * output(c, unit) * dt) / (i - j + 1));
       stock[unit.output] = Math.min(limit, stock[unit.output] + amount);
-      if (j === 0) biomass += amount;
     }
+    // Only the intermediate populations are capped. With at most 1e200
+    // drones and a 2^200 bonus even a full Date range fits in a Number.
+    biomass += (amount * output(c, workers[0]) * dt) / (i + 1);
   }
-  return biomass;
+  const earned = Math.min(biomass, limit * output(c, workers[0]) * dt);
+  stock.meat += earned;
+  return earned;
 }
 export function advance(c: Colony, now: number): Colony {
   if (now <= c.at) return c;
@@ -80,8 +94,9 @@ export function advance(c: Colony, now: number): Colony {
     rates = production(c);
   for (const key of resources.slice(1))
     stock[key] = Math.min(limit, stock[key] + rates[key] * dt);
-  const harvest = Math.min(limit, c.harvest + cascade(c, dt, stock));
-  return { ...c, stock, at: now, harvest };
+  const harvest = c.harvest + cascade(c, dt, stock);
+  const records = produced(c, stock, rates.territory * dt);
+  return { ...c, stock, at: now, harvest, records };
 }
 function lookup(id: string) {
   const item = catalog.find((x) => x.id === id);
@@ -134,7 +149,13 @@ export function buy(c: Colony, id: string, order: Order): Colony {
   for (const [key, n] of Object.entries(cost))
     stock[key] = Math.max(0, stock[key] - n);
   stock[id] += quantity;
-  return { ...c, stock, log: record(c, id, quantity) };
+  const records = { ...withRecords(c).records! };
+  const item = lookup(id);
+  if (item.group === "Units") records.hatched += quantity;
+  if (workers.includes(item))
+    records.highest = Math.max(records.highest, item.tier);
+  records.peak = Math.max(records.peak, biomassRate({ ...c, stock }));
+  return { ...c, stock, records, log: record(c, id, quantity) };
 }
 export function ascend(c: Colony): Colony {
   if (c.stock.energy < ascensionCost || c.ascensions >= 100)
@@ -143,6 +164,7 @@ export function ascend(c: Colony): Colony {
     ...start(c.at),
     ascensions: c.ascensions + 1,
     harvest: c.harvest,
+    records: nextRun(c),
     log: record(c, "ascend", 1),
   };
 }

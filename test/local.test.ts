@@ -108,7 +108,7 @@ test("local saves accept capped values but reject impossible amounts and log ent
   assert.deepEqual(openSave(db, 0), p);
   for (const change of [
     { harvest: -1 },
-    { harvest: 1e201 },
+    { harvest: "1e201" },
     { harvest: null },
     { ascensions: 101 },
     { log: [{ time: 0, id: "drone", quantity: -1 }] },
@@ -189,7 +189,7 @@ test("rejects foreign, truncated and out-of-range backup files", () => {
     { stock: {} },
     { at: Number.MAX_SAFE_INTEGER },
     { ascensions: -1 },
-    { harvest: 1e201 },
+    { harvest: "1e201" },
     { stock: { ...c.stock, metabolism: 101 } },
     { stock: { ...c.stock, hatchery: 0.5 } },
     { stock: { ...c.stock, invisiblehatchery: 0 } },
@@ -295,4 +295,37 @@ test("recovery requires the exact damaged value and rejects ordinary actions", (
   db.setItem(saveKey, raw);
   const reset = saveAction(db, original, { type: "reset" }, 1);
   assert.deepEqual(reset, openSave(db, 1));
+});
+
+test("adjust preserves offline earnings already credited when the save opened", () => {
+  const db = store();
+  saveAction(db, openSave(db, 0), hatch, 0);
+  const displayed = openSave(db, 3600000);
+  const adjusted = saveAction(db, displayed, { type: "adjust" }, 1800000);
+  assert.deepEqual(adjusted.colony.stock, displayed.colony.stock);
+  assert.equal(openSave(db, 1801000).colony.harvest, 10803);
+});
+
+test("solo transfers preserve huge biomass and validate personal records", () => {
+  const db = store(),
+    p = openSave(db, 100);
+  p.colony.harvest = p.colony.stock.meat = 1e245;
+  const raw = exportSave(p, 100);
+  assert.deepEqual(parseBackup(raw).colony, p.colony);
+  for (const bad of [
+    { peak: -1 },
+    { highest: 21 },
+    { started: 101 },
+    { hatched: -1 },
+    { territory: null },
+    { fastest: -1 },
+    { runStart: 101 },
+  ]) {
+    const file = JSON.parse(raw);
+    file.colony.records = { ...file.colony.records, ...bad };
+    assert.throws(() => parseBackup(JSON.stringify(file)));
+  }
+  const old = JSON.parse(raw);
+  delete old.colony.records;
+  assert.equal(parseBackup(JSON.stringify(old)).colony.records?.partial, true);
 });

@@ -8,6 +8,8 @@ import {
   type Colony,
   type LogEntry,
 } from "./model.ts";
+import { workers } from "./catalog.ts";
+import { withRecords, type Records } from "./records.ts";
 import { validName, type Action, type Player } from "./protocol.ts";
 
 export const saveKey = "swarm.vesper.solo.v1";
@@ -23,7 +25,26 @@ const levels = catalog.filter((item) => item.group !== "Units");
 const logIds = new Set(["start", "ascend", ...catalog.map((item) => item.id)]);
 const count = (n: number) => Number.isSafeInteger(n) && n >= 0;
 const level = (n: number) => count(n) && n <= 100;
-const amount = (n: number) => Number.isFinite(n) && n >= 0 && n <= limit;
+const total = (n: number) => Number.isFinite(n) && n >= 0;
+const amount = (n: number) => total(n) && n <= limit;
+function validRecords(r: Records, at: number) {
+  return (
+    count(r.started) &&
+    r.started <= at &&
+    count(r.highest) &&
+    r.highest <= workers.length &&
+    [r.peak, r.hatched, r.territory].every(total) &&
+    validRun(r, at)
+  );
+}
+function validRun(r: Records, at: number) {
+  return (
+    (r.runStart === undefined ||
+      (count(r.runStart) && r.runStart >= r.started && r.runStart <= at)) &&
+    (r.fastest === undefined || count(r.fastest)) &&
+    (r.partial === undefined || typeof r.partial === "boolean")
+  );
+}
 function validEntry(entry: LogEntry, at: number) {
   return (
     count(entry.time) &&
@@ -36,7 +57,7 @@ function validEntry(entry: LogEntry, at: number) {
 function validStock(stock: Colony["stock"]) {
   return (
     stock.invisiblehatchery === 1 &&
-    stockKeys.every((key) => amount(stock[key])) &&
+    stockKeys.every((key) => (key === "meat" ? total : amount)(stock[key])) &&
     levels.every(({ id }) => level(stock[id]))
   );
 }
@@ -45,7 +66,8 @@ function validColony(c: Colony) {
     count(c.at) &&
     Number.isFinite(new Date(c.at).getTime()) &&
     level(c.ascensions) &&
-    amount(c.harvest) &&
+    total(c.harvest) &&
+    (c.records === undefined || validRecords(c.records, c.at)) &&
     validStock(c.stock) &&
     Array.isArray(c.log) &&
     c.log.length <= 20 &&
@@ -57,12 +79,19 @@ function validColony(c: Colony) {
 function resume(c: Colony, now: number): Colony {
   if (c.at <= now) return advance(c, now);
   const offset = c.at - now;
+  const r = withRecords(c).records!;
+  const shift = (time: number) => Math.max(0, time - offset);
   return {
     ...c,
     at: now,
+    records: {
+      ...r,
+      started: shift(r.started),
+      runStart: r.runStart === undefined ? undefined : shift(r.runStart),
+    },
     log: c.log.map((entry) => ({
       ...entry,
-      time: Math.max(0, entry.time - offset),
+      time: shift(entry.time),
     })),
   };
 }
@@ -77,7 +106,7 @@ export function exportSave(player: Player, now: number) {
 export function parseBackup(raw: string): Backup {
   const { format, name, colony } = JSON.parse(raw);
   if (format !== saveKey || !validColony(colony)) throw Error("corrupt");
-  return { name: validName(name), colony };
+  return { name: validName(name), colony: withRecords(colony) };
 }
 export class DamagedSave extends Error {
   raw: string;
@@ -95,7 +124,7 @@ function decode(raw: string): Player {
       validName(p.name) === p.name &&
       validColony(p.colony)
     )
-      return p;
+      return { ...p, colony: withRecords(p.colony) };
   } catch {
     // Invalid JSON or a missing field. Preserve the original value.
   }
@@ -133,7 +162,8 @@ function currentSave(store: Store, shown: Player | DamagedSave) {
   const player = raw === null ? undefined : decode(raw);
   if (!player || player.id !== shown.id || player.version !== shown.version)
     throw Error("stale");
-  return player;
+  // Verify the stored revision before crediting any production already shown.
+  return { ...player, colony: advance(player.colony, shown.colony.at) };
 }
 export function saveAction(
   store: Store,

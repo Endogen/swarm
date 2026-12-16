@@ -64,6 +64,7 @@ export const de: Record<Key, string> = {
   "world.collapse": "Szene verkleinern",
 
   "unit.produces": "Erzeugt {rate} {unit}/s",
+  "unit.full": "Einheitenlimit",
   "unit.maxLevel": "Max. Stufe",
   "unit.quantity": "Brutmenge",
   "unit.max": "Max",

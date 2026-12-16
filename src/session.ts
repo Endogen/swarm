@@ -170,7 +170,14 @@ function useSnapshot() {
   }
   async function load() {
     // Only the first request can register a colony. Later polls are read-only.
-    accept(await request("session", latest.current ? undefined : {}));
+    if (latest.current) return accept(await request("session"));
+    const connect = () => request("session", {});
+    // The browser applies Set-Cookie before the next waiting tab connects.
+    accept(
+      await (navigator.locks
+        ? navigator.locks.request("swarm.ranked.connect", connect)
+        : connect()),
+    );
   }
   return {
     rank,

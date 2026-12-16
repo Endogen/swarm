@@ -28,6 +28,8 @@ import {
 import {
   type Colony,
   type Order,
+  advance,
+  limit,
   output,
   production,
   quote,
@@ -214,7 +216,8 @@ function UnitRow({
   const { id, group } = item;
   const { quantity, cost, canBuy, tooSmall } = quote(c, id, order);
   const rate = output(c, item);
-  const maxed = group !== "Units" && c.stock[id] >= 100;
+  const maxed = c.stock[id] >= (group === "Units" ? limit : 100);
+  const ceiling = t(group === "Units" ? "unit.full" : "unit.maxLevel");
   return (
     <div className="unit">
       <div className="portrait">
@@ -238,13 +241,17 @@ function UnitRow({
       <button
         className={"primary" + (guided && canBuy && !busy ? " guided" : "")}
         disabled={!canBuy || busy}
-        aria-label={t(`buyLabel.${group}`, {
-          n: format(quantity),
-          unit: name(id, quantity),
-        })}
+        aria-label={
+          maxed
+            ? ceiling
+            : t(`buyLabel.${group}`, {
+                n: format(quantity),
+                unit: name(id, quantity),
+              })
+        }
         onClick={() => act({ type: "buy", id, order })}
       >
-        {maxed ? t("unit.maxLevel") : t(`buy.${group}`, { n: short(quantity) })}
+        {maxed ? ceiling : t(`buy.${group}`, { n: short(quantity) })}
       </button>
     </div>
   );
@@ -584,17 +591,39 @@ export function Workshop({
   );
 }
 
-// Seconds until every cost is covered at current production, or the first
-// resource that is not being produced at all. Higher worker tiers speed
-// biomass up over time, so this is an upper bound.
+// Constant rates have an exact solution. For a growing worker chain,
+// bracket the first affordable instant, then refine to a fraction of a second.
+const yearSeconds = 365 * 86400;
+function growing(c: Colony, key: string) {
+  const source = workers.findIndex((w) => w.output === key);
+  return source >= 0 && workers.some((w, i) => i > source && c.stock[w.id] > 0);
+}
+function forecast(c: Colony, key: string, target: number) {
+  const covered = (seconds: number) =>
+    advance(c, c.at + seconds * 1000).stock[key] >= target;
+  let lo = 0,
+    hi = 1;
+  while (hi < yearSeconds && !covered(hi)) {
+    lo = hi;
+    hi *= 2;
+  }
+  if (hi >= yearSeconds && !covered(yearSeconds)) return yearSeconds;
+  while (hi - lo > 0.05) {
+    const mid = (lo + hi) / 2;
+    if (covered(mid)) hi = mid;
+    else lo = mid;
+  }
+  return hi;
+}
 export function eta(c: Colony, cost: Colony["stock"]) {
   const rates = production(c);
   let seconds = 0;
   for (const [key, n] of Object.entries(cost)) {
     const missing = n - c.stock[key];
     if (missing <= 0) continue;
-    if (!(rates[key] > 0)) return { missing: key, amount: missing };
-    seconds = Math.max(seconds, missing / rates[key]);
+    if (growing(c, key)) seconds = Math.max(seconds, forecast(c, key, n));
+    else if (rates[key] > 0) seconds = Math.max(seconds, missing / rates[key]);
+    else return { missing: key, amount: missing };
   }
   return { seconds };
 }

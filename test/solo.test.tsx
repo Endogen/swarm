@@ -439,3 +439,26 @@ it("offers to resume an existing save after a clock rollback without editing it 
     JSON.parse(localStorage.getItem(saveKey)!).colony.at,
   ).toBeLessThanOrEqual(Date.now());
 });
+
+it("keeps live production through a clock correction and reload", async () => {
+  const time = vi.spyOn(Date, "now").mockReturnValue(10000000);
+  const view = render(<App />);
+  await screen.findByText("Vesper Prime");
+  press("Hatch 1 Drone");
+  await screen.findByText("Hatched 1 drone");
+  time.mockReturnValue(13600000);
+  fireEvent(document, new Event("visibilitychange"));
+  const balance = () =>
+    document.querySelector(".resource.meat strong")?.textContent;
+  await waitFor(() => expect(balance()).toBe("3,625"));
+  time.mockReturnValue(11800000);
+  fireEvent(document, new Event("visibilitychange"));
+  await screen.findByText("Adjust time");
+  expect(balance()).toBe("3,625");
+  press("Adjust time");
+  await waitFor(() => expect(screen.queryByText("Adjust time")).toBeNull());
+  view.unmount();
+  render(<App />);
+  await screen.findByText("Vesper Prime");
+  expect(balance()).toBe("3,625");
+});

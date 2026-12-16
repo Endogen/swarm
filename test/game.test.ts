@@ -177,3 +177,40 @@ test("Max stays affordable even when subtracting one unit would round away", () 
   assert.ok(batch.cost.meat <= c.stock.meat);
   assert.equal(batch.quantity, 4.699999999999999e23);
 });
+
+test("biomass keeps accumulating past the old ceiling with bounded populations", () => {
+  const c = start(0);
+  c.stock.drone = c.stock.meat = c.harvest = 1e200;
+  const next = advance(c, 3000);
+  assert.equal(next.stock.meat, 4e200);
+  assert.equal(next.harvest, 4e200);
+  c.stock.metabolism = c.ascensions = 100;
+  c.stock.overmind6 = 1e200;
+  const ancient = advance(c, 8640000000000000);
+  assert.ok(ancient.harvest > 1e270 && Number.isFinite(ancient.stock.meat));
+  assert.equal(ancient.stock.drone, 1e200);
+});
+
+test("personal records count purchased and generated units and persist through ascension", () => {
+  const c = buy(start(1000), "drone", 3);
+  const grown = buy(advance(c, 601000), "drone", 97);
+  const queen = buy(grown, "queen", 1);
+  assert.equal(queen.records?.peak, 100);
+  assert.equal(queen.records?.highest, 2);
+  const later = advance(queen, 611000);
+  assert.equal(later.records?.hatched, 121);
+  later.stock.swarmling = 100;
+  const territory = advance(later, 621000);
+  const spent = buy(territory, "expansion", 1);
+  assert.ok(Math.abs(spent.records!.territory - 70) < 1e-8);
+  spent.stock.energy = 1000;
+  const second = ascend(spent);
+  assert.equal(second.records?.started, 1000);
+  assert.equal(second.records?.fastest, 620000);
+  assert.equal(second.records?.peak, 100);
+  assert.equal(second.records?.hatched, 141);
+  assert.equal(second.records?.highest, 2);
+  const faster = advance(second, 626000);
+  faster.stock.energy = 1000;
+  assert.equal(ascend(faster).records?.fastest, 5000);
+});

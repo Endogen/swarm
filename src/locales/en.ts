@@ -63,6 +63,7 @@ export const en = {
   "world.collapse": "Collapse scenery",
 
   "unit.produces": "Produces {rate} {unit}/s",
+  "unit.full": "Population limit",
   "unit.maxLevel": "Max level",
   "unit.quantity": "Hatch quantity",
   "unit.max": "Max",

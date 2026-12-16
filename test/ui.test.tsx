@@ -1094,3 +1094,33 @@ it("keeps a new code through a delayed check of its predecessor", async () => {
   await act(async () => resolve(Response.json({})));
   expect(screen.getByText("2222-3333-4444")).toBeTruthy();
 });
+
+it("forecasts accelerating production and labels full populations", () => {
+  const queen = buy(
+    buy(advance(buy(start(0), "drone", 3), 600000), "drone", 97),
+    "queen",
+    1,
+  );
+  const c = advance(queen, 600250);
+  const view = render(<Workshop c={c} act={() => {}} busy={false} />);
+  expect(document.querySelector("#swarmling .eta")?.textContent).toBe(
+    "Ready in ~27s",
+  );
+  expect(document.querySelector("#nest .eta")?.textContent).toContain("999");
+  c.stock.drone = 1e200;
+  view.rerender(<Workshop c={c} act={() => {}} busy={false} />);
+  press("Max");
+  expect(document.querySelector("#drone button.primary")?.textContent).toBe(
+    "Population limit",
+  );
+  expect(document.querySelector("#drone .cost")).toBeNull();
+});
+it("serializes first registration across tabs through a browser lock", async () => {
+  const lock = vi.fn(async (_key: string, run: () => Promise<unknown>) =>
+    run(),
+  );
+  vi.stubGlobal("navigator", { locks: { request: lock } });
+  openDevices();
+  await screen.findByText("Vesper Prime");
+  expect(lock).toHaveBeenCalledOnce();
+});

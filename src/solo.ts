@@ -43,19 +43,37 @@ function useLocalPlayer() {
 }
 
 function useProduction(player?: Player) {
-  const [now, setNow] = useState(Date.now);
+  const [clock, setClock] = useState({
+    player,
+    at: Date.now(),
+    now: Date.now(),
+  });
   useEffect(() => {
     const update = () => {
-      if (!document.hidden) setNow(Date.now());
+      if (document.hidden) return;
+      const now = Date.now();
+      setClock((last) => ({
+        player,
+        now,
+        at: last.player === player ? Math.max(now, last.at) : now,
+      }));
     };
+    update();
     const timer = setInterval(update, 250);
     document.addEventListener("visibilitychange", update);
     return () => {
       clearInterval(timer);
       document.removeEventListener("visibilitychange", update);
     };
-  }, []);
-  return player && advance(player.colony, now);
+  }, [player]);
+  const colony =
+    player &&
+    advance(player.colony, clock.player === player ? clock.at : Date.now());
+  return {
+    colony,
+    ahead:
+      colony && colony.at > (clock.player === player ? clock.now : Date.now()),
+  };
 }
 
 function actionError(e: unknown): Key {
@@ -68,19 +86,18 @@ export function useSolo() {
   const { current, setPlayer, load, problem } = useLocalPlayer();
   const damaged = current instanceof DamagedSave ? current : undefined;
   const player = current instanceof DamagedSave ? undefined : current;
-  const colony = useProduction(player);
+  const { colony, ahead } = useProduction(player);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<Key>();
   const clear = () => setError(undefined);
   async function send(action: LocalAction) {
     if (!current) return false;
+    const shown = player && colony ? { ...player, colony } : current;
     setBusy(true);
     clear();
     try {
       setPlayer(
-        await locked(() =>
-          saveAction(localStorage, current, action, Date.now()),
-        ),
+        await locked(() => saveAction(localStorage, shown, action, Date.now())),
       );
       return true;
     } catch (e) {
@@ -97,10 +114,7 @@ export function useSolo() {
     colony,
     send,
     restore: (backup: Backup) => send({ type: "restore", backup }),
-    adjust:
-      player && player.colony.at > Date.now()
-        ? () => send({ type: "adjust" })
-        : undefined,
+    adjust: ahead ? () => send({ type: "adjust" }) : undefined,
     reset: () => send({ type: "reset" }),
     busy,
     problem,
