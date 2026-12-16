@@ -140,6 +140,10 @@ export const en = {
     "This device is linked. You can create a code for another device or sign out here.",
   "device.create": "Create code",
   "device.replace": "New code",
+  "device.creating": "Creating…",
+  "device.unavailable": "No code",
+  "device.expired": "Code expired",
+  "device.done": "Done",
   "device.enter": "Enter code",
   "device.label": "One-time code",
   "device.secret":

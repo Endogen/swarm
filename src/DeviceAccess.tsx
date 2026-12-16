@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import {
+  Check,
   CircleAlert,
   KeyRound,
   LogIn,
@@ -13,7 +14,7 @@ import { Modal } from "./common.tsx";
 import type { Key } from "./locales/en.ts";
 
 type Operation = "code" | "signin" | "signout" | "revoke";
-type Panel = "enter" | "confirm" | "revoked";
+type Panel = "create" | "enter" | "confirm" | "revoked";
 
 function useDevices(playerId: string) {
   const [pending, setPending] = useState(false);
@@ -27,9 +28,11 @@ function useDevices(playerId: string) {
   }, [code]);
   function show(next?: Panel) {
     setError(undefined);
+    setCode("");
     setPanel(next);
   }
   async function run(operation: Operation, input?: string) {
+    if (operation === "code") show("create");
     setPending(true);
     setError(undefined);
     try {
@@ -38,10 +41,8 @@ function useDevices(playerId: string) {
         code: input,
       });
       if (operation === "code") {
-        show();
         setCode(result.code);
       } else if (operation === "revoke") {
-        setCode("");
         show("revoked");
       } else {
         // A new identity needs a fresh snapshot, rank and polling cycle.
@@ -60,27 +61,62 @@ type Props = { playerId: string; linked: boolean; busy: boolean };
 
 type DeviceState = ReturnType<typeof useDevices>;
 
-function SignIn({
+function CodeField({ devices }: { devices: DeviceState }) {
+  const { code, pending, error, panel, show } = devices;
+  const input = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    input.current?.focus();
+  }, []);
+  if (panel === "create") {
+    const status = pending
+      ? "device.creating"
+      : error
+        ? "device.unavailable"
+        : "device.expired";
+    return (
+      <output id="device-code" aria-describedby="device-hint">
+        {code ? <code>{code}</code> : t(status)}
+      </output>
+    );
+  }
+  return (
+    <input
+      ref={input}
+      id="device-code"
+      name="code"
+      aria-invalid={error === "device.invalid"}
+      aria-describedby={error ? "device-hint device-error" : "device-hint"}
+      onChange={() => show("enter")}
+      readOnly={pending}
+      autoComplete="one-time-code"
+      spellCheck={false}
+      autoCapitalize="characters"
+      required
+      maxLength={32}
+      placeholder="XXXX-XXXX-XXXX"
+    />
+  );
+}
+
+function CodeDialog({
   devices,
   disabled,
 }: {
   devices: DeviceState;
   disabled: boolean;
 }) {
-  const { show, run, error, pending } = devices;
-  const input = useRef<HTMLInputElement>(null);
-  useEffect(() => {
-    input.current?.focus();
-  }, []);
-  const cancel = () => {
+  const { show, run, error, pending, panel } = devices;
+  const creating = panel === "create";
+  const close = () => {
     if (!pending) show();
   };
   return (
-    <Modal title={t("device.title")} close={cancel}>
+    <Modal title={t("device.title")} close={close}>
       <form
         className="deviceSignIn"
         onSubmit={(event) => {
           event.preventDefault();
+          if (creating) return close();
           void run(
             "signin",
             String(new FormData(event.currentTarget).get("code")),
@@ -91,27 +127,14 @@ function SignIn({
           {rich("device.enterHint", {
             path: (
               <b>
-                {t("header.settings")} → {t("device.create")}
+                {t("header.settings")} →{" "}
+                {t(creating ? "device.enter" : "device.create")}
               </b>
             ),
           })}
         </p>
         <label htmlFor="device-code">{t("device.label")}</label>
-        <input
-          ref={input}
-          id="device-code"
-          name="code"
-          aria-invalid={error === "device.invalid"}
-          aria-describedby={error ? "device-hint device-error" : "device-hint"}
-          onChange={() => show("enter")}
-          readOnly={pending}
-          autoComplete="one-time-code"
-          spellCheck={false}
-          autoCapitalize="characters"
-          required
-          maxLength={32}
-          placeholder="XXXX-XXXX-XXXX"
-        />
+        <CodeField devices={devices} />
         {error && (
           <p id="device-error" role="alert">
             <CircleAlert aria-hidden="true" />
@@ -120,16 +143,34 @@ function SignIn({
         )}
         <p className="deviceNote">
           <ShieldCheck aria-hidden="true" />
-          {t("device.keep")}
+          {t(creating ? "device.secret" : "device.keep")}
         </p>
         <div className="deviceButtons">
-          <button type="button" disabled={pending} onClick={cancel}>
-            {t("backup.cancel")}
-          </button>
-          <button type="submit" className="primary" disabled={disabled}>
-            <LogIn aria-hidden="true" />
-            {t("device.signin")}
-          </button>
+          {creating ? (
+            <>
+              <button
+                type="button"
+                disabled={disabled}
+                onClick={() => run("code")}
+              >
+                {t("device.replace")}
+              </button>
+              <button type="submit" className="primary" disabled={pending}>
+                <Check aria-hidden="true" />
+                {t("device.done")}
+              </button>
+            </>
+          ) : (
+            <>
+              <button type="button" disabled={pending} onClick={close}>
+                {t("backup.cancel")}
+              </button>
+              <button type="submit" className="primary" disabled={disabled}>
+                <LogIn aria-hidden="true" />
+                {t("device.signin")}
+              </button>
+            </>
+          )}
         </div>
       </form>
     </Modal>
@@ -145,20 +186,14 @@ function DeviceActions({
   disabled: boolean;
   devices: DeviceState;
 }) {
-  const { code, run, show, panel } = devices;
+  const { run, show, panel } = devices;
   return (
     <>
       <p>{t(linked ? "device.linked" : "device.hint")}</p>
-      {code && (
-        <div className="savePreview" role="status">
-          <code>{code}</code>
-          <p>{t("device.secret")}</p>
-        </div>
-      )}
       <div className="saveButtons">
         <button disabled={disabled} onClick={() => run("code")}>
           <KeyRound />
-          {t(code ? "device.replace" : "device.create")}
+          {t("device.create")}
         </button>
         {linked ? (
           <button disabled={disabled} onClick={() => show("confirm")}>
@@ -213,8 +248,8 @@ export function DeviceAccess({ playerId, linked, busy }: Props) {
       ) : (
         <DeviceActions linked={linked} disabled={disabled} devices={devices} />
       )}
-      {panel === "enter" ? (
-        <SignIn devices={devices} disabled={disabled} />
+      {panel === "enter" || panel === "create" ? (
+        <CodeDialog devices={devices} disabled={disabled} />
       ) : (
         error && <p role="alert">{t(error)}</p>
       )}

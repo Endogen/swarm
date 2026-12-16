@@ -135,3 +135,10 @@
 - Tested the dialog at 320, 360, 375, 390, 430, 768 and 1280 px in both languages. Corrected the narrow title wrap and restored focus to the opener by closing the native dialog before removal. Checked Cancel, Escape, backdrop dismissal, pending requests and unsaved name retention. Used two Chrome profiles on a disposable server to verify bad-code retry, keyboard submission, sign-out and return to the original colony.
 - Passed 42 Node and 54 UI tests, solo and ranked builds, coverage, formatting and diff checks. Peak crapper score was 9.8 and dryer found no duplicates at 0.8. Tests caught 21 of 22 mutations. Removing the optional input ref check is equivalent because the code field is always mounted when the focus effect runs.
 - Updated the local preview with the tested client assets. Verified the served HTML, JavaScript and CSS byte for byte without restarting the server or changing saved colonies.
+
+## Match Create code to Enter code · 2026-12-16
+
+- Checked main at 03a37de and traced the inline generator and the sign-in dialog. Confirmed four failing tests for the missing creation dialog, loading state, replacement and retry.
+- Shared the dialog, instructions, code field dimensions, privacy note layout and paired buttons. Added selectable output and translated progress, error and expiry states. New code replaces the previous code. Done hides the code while keeping the five-minute server lifetime intact.
+- Measured both dialogs in Chrome at 320, 360, 375, 390, 430, 768 and 1280 px in English and German. Verified matching field and button sizes, return focus and unsaved name retention. Used separate profiles and a temporary server to reject a replaced code, accept the current one after Done and generate another from the linked profile. Checked Escape and backdrop dismissal.
+- Passed 42 Node and 56 UI tests, solo and ranked builds, formatting, coverage and diff checks. Peak crapper score was 9.8 and dryer found no duplicates at 0.8. Tests caught all 25 device UI mutations. Updated the local preview and verified the served HTML, CSS and JavaScript against the tested build.

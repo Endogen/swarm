@@ -1700,14 +1700,6 @@ tbody tr:hover,
   margin: 8px 0;
   line-height: 1.5;
 }
-.devices code {
-  display: block;
-  color: var(--mint);
-  font-size: clamp(18px, 5vw, 24px);
-  letter-spacing: 0.06em;
-  text-align: center;
-  user-select: all;
-}
 .devices .primary {
   margin: 0;
 }
@@ -1743,14 +1735,31 @@ dialog:has(> section > .deviceSignIn) h2 {
   margin-top: 20px;
   font-weight: 550;
 }
+.deviceSignIn output {
+  display: block;
+  margin-top: 9px;
+  background: var(--bg);
+  border: 1px solid #354354;
+  border-radius: 8px;
+  color: var(--mute);
+}
+.deviceSignIn code {
+  color: var(--mint);
+  font: inherit;
+  user-select: all;
+}
+.deviceSignIn output,
 .deviceSignIn input[name] {
   font:
     600 clamp(18px, 5vw, 22px) ui-monospace,
     monospace;
   text-align: center;
+  padding: 14px 6px;
+}
+.deviceSignIn code,
+.deviceSignIn input[name] {
   text-transform: uppercase;
   letter-spacing: 0.075em;
-  padding: 14px 6px;
 }
 .deviceSignIn input::placeholder {
   color: #78889c;

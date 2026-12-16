@@ -769,10 +769,15 @@ it("creates a private code in ranked settings and confirms revocation", async ()
   await screen.findByText("Vesper Prime");
   press("Settings");
   press("Create code");
-  expect((await screen.findByRole("status")).textContent).toContain(
+  const dialog = within(
+    screen.getByRole("dialog", { name: "Cross-device sign-in" }),
+  );
+  await dialog.findByText("DEAD-BEEF-C0DE");
+  expect(dialog.getByLabelText("One-time code").textContent).toBe(
     "DEAD-BEEF-C0DE",
   );
-  expect(screen.getByText(/Use once within 5 minutes/)).toBeTruthy();
+  expect(dialog.getByText(/Use once within 5 minutes/)).toBeTruthy();
+  expect(dialog.getByText(/Settings → Enter code/)).toBeTruthy();
   expect(fetch).toHaveBeenLastCalledWith(
     "/api/devices/code",
     expect.objectContaining({
@@ -780,6 +785,8 @@ it("creates a private code in ranked settings and confirms revocation", async ()
       body: JSON.stringify({ playerId: "a" }),
     }),
   );
+  press("Done");
+  expect(screen.queryByText("DEAD-BEEF-C0DE")).toBeNull();
   press("Sign out other devices");
   press("Cancel");
   expect(fetch).toHaveBeenCalledTimes(2);
@@ -791,6 +798,26 @@ it("creates a private code in ranked settings and confirms revocation", async ()
     "/api/devices/revoke",
     expect.anything(),
   );
+});
+
+it("replaces a code in the same dialog and keeps unfinished settings on Escape", async () => {
+  const fetch = openDevices(true);
+  await screen.findByText("Vesper Prime");
+  press("Settings");
+  fireEvent.change(screen.getByLabelText("Player name"), {
+    target: { value: "Andromeda" },
+  });
+  press("Create code");
+  const dialog = screen.getByRole("dialog", { name: "Cross-device sign-in" });
+  await within(dialog).findByText("DEAD-BEEF-C0DE");
+  fetch.mockResolvedValueOnce(Response.json({ code: "AAAA-BBBB-CCCC" }));
+  press("New code");
+  await within(dialog).findByText("AAAA-BBBB-CCCC");
+  expect(screen.queryByText("DEAD-BEEF-C0DE")).toBeNull();
+  fireEvent(dialog, new Event("cancel", { cancelable: true }));
+  expect(screen.queryByText("AAAA-BBBB-CCCC")).toBeNull();
+  expect(screen.getByDisplayValue("Andromeda")).toBeTruthy();
+  expect(screen.getByText("Sign out")).toBeTruthy();
 });
 
 it("returns from code entry to the unfinished settings without signing in", async () => {
@@ -899,17 +926,37 @@ it("offers sign-out instead of switching colonies on a linked device", async () 
   );
 });
 
+it("keeps a failed device sign-out in Settings outside the code dialog", async () => {
+  const fetch = openDevices(true);
+  await screen.findByText("Vesper Prime");
+  press("Settings");
+  press("Sign out");
+  fetch.mockRejectedValueOnce(new Error("offline"));
+  press("Confirm sign-out");
+  const settings = within(
+    screen.getByRole("dialog", { name: "Colony settings" }),
+  );
+  expect((await settings.findByRole("alert")).textContent).toContain(
+    "Connection interrupted",
+  );
+  press("Cancel");
+  expect(settings.queryByRole("alert")).toBeNull();
+});
+
 it("keeps device settings usable after a failed connection", async () => {
   const fetch = openDevices();
   await screen.findByText("Vesper Prime");
   press("Settings");
   fetch.mockRejectedValueOnce(new Error("offline"));
   press("Create code");
-  expect((await screen.findByRole("alert")).textContent).toContain(
+  const dialog = within(
+    screen.getByRole("dialog", { name: "Cross-device sign-in" }),
+  );
+  expect((await dialog.findByRole("alert")).textContent).toContain(
     "Connection interrupted",
   );
-  press("Create code");
-  await screen.findByText("DEAD-BEEF-C0DE");
+  press("New code");
+  await dialog.findByText("DEAD-BEEF-C0DE");
   expect(screen.queryByRole("alert")).toBeNull();
 });
 
@@ -921,6 +968,10 @@ it("disables device requests while waiting and hides the code after five minutes
   fetch.mockReturnValueOnce(delayed);
   vi.useFakeTimers();
   press("Create code");
+  expect(screen.getByText("Creating…")).toBeTruthy();
+  expect(
+    screen.getByRole("button", { name: "New code" }).hasAttribute("disabled"),
+  ).toBe(true);
   expect(
     screen.getByRole("button", { name: "Enter code" }).hasAttribute("disabled"),
   ).toBe(true);
@@ -928,4 +979,7 @@ it("disables device requests while waiting and hides the code after five minutes
   expect(screen.getByText("DEAD-BEEF-C0DE")).toBeTruthy();
   act(() => vi.advanceTimersByTime(300000));
   expect(screen.queryByText("DEAD-BEEF-C0DE")).toBeNull();
+  expect(screen.getByText("Code expired")).toBeTruthy();
+  press("Done");
+  expect(screen.queryByText("Code expired")).toBeNull();
 });

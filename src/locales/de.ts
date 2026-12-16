@@ -142,6 +142,10 @@ export const de: Record<Key, string> = {
     "Dieses Gerät ist verbunden. Du kannst einen Code für ein weiteres Gerät erstellen oder dich hier abmelden.",
   "device.create": "Code erstellen",
   "device.replace": "Neuer Code",
+  "device.creating": "Erstelle Code…",
+  "device.unavailable": "Kein Code",
+  "device.expired": "Code abgelaufen",
+  "device.done": "Fertig",
   "device.enter": "Code eingeben",
   "device.label": "Einmalcode",
   "device.secret":
