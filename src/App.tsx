@@ -426,7 +426,7 @@ function ProfileSettings({
       {solo && "restore" in game && (
         <SaveTransfer
           key={player.id + ":" + player.version}
-          player={player}
+          player={{ ...player, colony: controls.c }}
           busy={game.busy}
           restore={game.restore}
           onRestored={close}

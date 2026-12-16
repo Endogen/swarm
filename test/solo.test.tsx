@@ -455,6 +455,16 @@ it("keeps live production through a clock correction and reload", async () => {
   fireEvent(document, new Event("visibilitychange"));
   await screen.findByText("Adjust time");
   expect(balance()).toBe("3,625");
+  let backup = "";
+  vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (
+    this: HTMLAnchorElement,
+  ) {
+    backup = decodeURIComponent(this.href.split(",")[1]);
+  });
+  press("Settings");
+  press("Export save");
+  expect(JSON.parse(backup).colony.harvest).toBe(3600);
+  press("Close");
   press("Adjust time");
   await waitFor(() => expect(screen.queryByText("Adjust time")).toBeNull());
   view.unmount();
