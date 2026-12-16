@@ -214,3 +214,23 @@ test("personal records count purchased and generated units and persist through a
   faster.stock.energy = 1000;
   assert.equal(ascend(faster).records?.fastest, 5000);
 });
+
+test("crossing the drone limit pays the same biomass offline as in separate visits", () => {
+  const c = start(0);
+  c.stock.queen = 1e200;
+  const whole = advance(c, 1000),
+    split = advance(advance(c, 500), 1000);
+  assert.equal(whole.stock.drone, 1e200);
+  assert.equal(whole.harvest, 7.5e199);
+  assert.equal(whole.harvest, split.harvest);
+});
+
+test("a full intermediate tier stops adding producers during offline growth", () => {
+  const c = start(0);
+  c.stock.nest = 1e200;
+  const whole = advance(c, 1000);
+  // Queens fill after 1/3 s. Drones fill another 1/3 s later.
+  const split = advance(advance(c, 1000 / 3), 1000);
+  assert.ok(Math.abs(whole.harvest / 1e200 - 16 / 27) < 1e-12);
+  assert.ok(Math.abs((whole.harvest - split.harvest) / whole.harvest) < 1e-12);
+});

@@ -69,13 +69,18 @@ export function production(c: Colony): Stock {
 }
 // Integrate the finite chain analytically. Each higher tier contributes
 // s * rate1 * ... * rateN * dt^N / N! even when the server was asleep.
-function cascade(c: Colony, dt: number, stock: Stock) {
+function interval(c: Colony, dt: number) {
+  const stock = { ...c.stock };
   let biomass = 0;
   for (let i = 0; i < workers.length; i++) {
     let amount = c.stock[workers[i].id];
     if (!amount) continue;
     for (let j = i; j > 0; j--) {
       const unit = workers[j];
+      if (c.stock[unit.output] === limit) {
+        amount = 0;
+        break;
+      }
       amount = Math.min(limit, (amount * output(c, unit) * dt) / (i - j + 1));
       stock[unit.output] = Math.min(limit, stock[unit.output] + amount);
     }
@@ -83,18 +88,55 @@ function cascade(c: Colony, dt: number, stock: Stock) {
     // drones and a 2^200 bonus even a full Date range fits in a Number.
     biomass += (amount * output(c, workers[0]) * dt) / (i + 1);
   }
-  const earned = Math.min(biomass, limit * output(c, workers[0]) * dt);
+  return { stock, biomass };
+}
+
+// The polynomial changes as soon as a producer fills up. Split only at
+// those instants, so a long offline interval earns the same as short visits.
+function segment(c: Colony, dt: number) {
+  function fills(stock: Stock) {
+    return workers.some(
+      ({ id, output }) =>
+        c.stock[id] < limit &&
+        stock[id] === limit &&
+        (id === "drone" || c.stock[output] !== limit),
+    );
+  }
+  let end = interval(c, dt);
+  if (!fills(end.stock)) return { ...end, dt };
+  let lo = 0,
+    hi = dt;
+  for (let i = 0; i < 48; i++) {
+    const mid = (lo + hi) / 2;
+    const trial = interval(c, mid);
+    if (fills(trial.stock)) {
+      hi = mid;
+      end = trial;
+    } else lo = mid;
+  }
+  return { ...end, dt: hi };
+}
+
+function cascade(c: Colony, dt: number) {
+  let earned = 0;
+  let stock = c.stock;
+  while (dt > 0) {
+    const step = segment({ ...c, stock }, dt);
+    earned += step.biomass;
+    stock = step.stock;
+    dt -= step.dt;
+  }
   stock.meat += earned;
-  return earned;
+  return { stock, earned };
 }
 export function advance(c: Colony, now: number): Colony {
   if (now <= c.at) return c;
   const dt = (now - c.at) / 1000,
-    stock = { ...c.stock },
+    { stock, earned } = cascade(c, dt),
     rates = production(c);
   for (const key of resources.slice(1))
     stock[key] = Math.min(limit, stock[key] + rates[key] * dt);
-  const harvest = c.harvest + cascade(c, dt, stock);
+  const harvest = c.harvest + earned;
   const records = produced(c, stock, rates.territory * dt);
   return { ...c, stock, at: now, harvest, records };
 }

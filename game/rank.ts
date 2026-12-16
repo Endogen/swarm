@@ -1,5 +1,5 @@
-import { catalog, workers } from "./catalog.ts";
-import { output } from "./model.ts";
+import { catalog } from "./catalog.ts";
+import { biomassRate } from "./records.ts";
 import type { Standing, Stats } from "./protocol.ts";
 export const metrics = {
   harvest: "Lifetime biomass",
@@ -16,14 +16,11 @@ export function size(s: Standing) {
   for (const item of units) sum += Math.floor(s.stock[item.id]);
   return sum;
 }
-// Only the first worker tier produces biomass, so this equals
-// production(p).meat without computing every other rate.
-const [harvester] = workers;
 export function stats(p: Standing): Standing & Stats {
   return {
     ...p,
     size: size(p),
-    rate: p.stock[harvester.id] * output({ ...p, log: [] }, harvester),
+    rate: biomassRate(p),
     territory: p.stock.territory,
     energy: p.stock.energy,
   };

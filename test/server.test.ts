@@ -1,3 +1,4 @@
+import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { once } from "node:events";
@@ -578,4 +579,57 @@ test("movement compares the selected metric with the same hour yesterday after r
   assert.equal((await board("energy")).you.change, 0);
   time += 3 * 86400000;
   assert.equal((await board()).you.change, undefined);
+});
+
+test("formerly tied legacy colonies keep earning above 1e200 across restarts", async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "milestone-")),
+    file = join(dir, "test.sqlite");
+  let api = await serve(file);
+  t.after(() => {
+    api.close();
+    rmSync(dir, { recursive: true });
+  });
+  let now = Date.now();
+  t.mock.method(Date, "now", () => now);
+  const a = await joinGame(api.request),
+    b = await joinGame(api.request);
+  api.close();
+  const db = new DatabaseSync(file);
+  for (const [guest, drones] of [
+    [a, 1e200],
+    [b, 5e199],
+  ] as const) {
+    const c = guest.player.colony;
+    delete c.records;
+    c.stock.drone = drones;
+    c.stock.meat = c.harvest = 1e200;
+    db.prepare("UPDATE players SET state=? WHERE id=?").run(
+      JSON.stringify(c),
+      guest.player.id,
+    );
+  }
+  db.close();
+  api = await serve(file);
+  const board = async () => (await api.request("board", b.cookie)).json();
+  assert.equal((await board()).you.rank, 1);
+  now += 1000;
+  const standings = await board();
+  assert.equal(standings.you.rank, 2);
+  assert.equal(standings.you.harvest, 1.5e200);
+  assert.equal(standings.next.harvest, 2e200);
+  const result = await api.request("action", a.cookie, {
+    type: "rename",
+    name: "NovaPeak",
+    version: 0,
+  });
+  assert.equal(result.status, 200);
+  api.close();
+  api = await serve(file);
+  now += 1000;
+  const { colony } = await (await api.request("session", a.cookie)).json();
+  assert.equal(colony.harvest, 3e200);
+  assert.equal(colony.stock.meat, 3e200);
+  assert.equal(colony.records.partial, true);
+  assert.equal(colony.records.peak, 1e200);
+  assert.equal(colony.records.started, now - 2000);
 });
