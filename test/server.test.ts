@@ -612,6 +612,7 @@ test("formerly tied legacy colonies keep earning above 1e200 across restarts", a
   api = await serve(file);
   const board = async () => (await api.request("board", b.cookie)).json();
   assert.equal((await board()).you.rank, 1);
+  assert.equal((await board()).you.milestone, true);
   now += 1000;
   const standings = await board();
   assert.equal(standings.you.rank, 2);
@@ -803,4 +804,17 @@ test("linked devices share server-timed projects and publish only equipped rewar
   assert.equal(board.you.emblem, true);
   assert.equal(board.you.rate, 1);
   assert.ok(!("projects" in board.you));
+  assert.equal(
+    (await action({ type: "emblem", enabled: false }, 3, second)).status,
+    200,
+  );
+  const spectator = await joinGame(api.request);
+  const view = await (await api.request("board", spectator.cookie)).json();
+  const publicPlayer = await (
+    await api.request("player/" + player.id, spectator.cookie)
+  ).json();
+  for (const visible of [view.rows[0], view.leader, publicPlayer]) {
+    assert.equal(visible.title, "orbit");
+    assert.ok(!("emblem" in visible));
+  }
 });

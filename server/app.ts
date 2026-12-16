@@ -51,7 +51,7 @@ function standing({
     stock,
     projects,
     title,
-    emblem,
+    emblem: emblem || undefined,
     world,
   };
 }

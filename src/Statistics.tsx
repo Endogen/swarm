@@ -1,6 +1,7 @@
 import { Clock3, Timer, Trophy } from "lucide-react";
 import { workers } from "../game/catalog.ts";
-import { limit, type Colony } from "../game/model.ts";
+import { threshold } from "../game/projects.ts";
+import type { Colony } from "../game/model.ts";
 import { brief, format } from "../game/rank.ts";
 import { withRecords } from "../game/records.ts";
 import { Insignia, worldName } from "./Rewards.tsx";
@@ -83,7 +84,7 @@ export function Statistics({
         <Insignia c={c} />
         <strong>{format(c.harvest)}</strong>
         <span>{t("metric.harvest")}</span>
-        {c.harvest >= limit && (
+        {c.harvest >= threshold && (
           <b>
             <Trophy />
             {t("records.milestone")}

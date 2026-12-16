@@ -1,9 +1,9 @@
 import type { DatabaseSync } from "node:sqlite";
-import type { BoardPage, BoardRow, Stats, Standing } from "../game/protocol.ts";
-import { scores, byMetric, type Metric } from "../game/rank.ts";
+import type { BoardPage, BoardRow, Stats } from "../game/protocol.ts";
+import { type stats, scores, byMetric, type Metric } from "../game/rank.ts";
 
 type Score = Stats & { id: string };
-type PlayerScore = Standing & Stats;
+type PlayerScore = ReturnType<typeof stats>;
 
 // Keep distinct row offsets for paging and looking up the current player.
 // Equal scores have one shared competition rank (1, 1, 3).
@@ -92,6 +92,7 @@ function pageOf(
       ...snapshot(row),
       name: row.name,
       title: row.title,
+      milestone: row.milestone,
       emblem: row.emblem,
       rank,
       change: before === undefined ? undefined : before - rank,

@@ -23,7 +23,7 @@ export type Stats = {
 };
 export type BoardRow = Pick<Player, "id" | "name"> &
   Pick<Colony, "title" | "emblem"> &
-  Stats & { rank: number; change?: number };
+  Stats & { milestone: boolean; rank: number; change?: number };
 export type BoardPage = {
   metric: Metric;
   total: number;

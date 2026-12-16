@@ -1255,3 +1255,28 @@ it("keeps earlier hatch goals after spending a worker tier until ascension", () 
   view.rerender(<Workshop c={ascend(nest)} act={() => {}} busy={false} />);
   expect(goals()).toContain("Grow your swarm");
 });
+it("awards the medal only to the colony whose raw harvest reached the threshold", async () => {
+  vi.stubGlobal("fetch", async (path: string) =>
+    Response.json(
+      backend(
+        [
+          { ...me, harvest: 9.99999999999999e199 },
+          { ...other, harvest: 1e200 },
+        ],
+        path,
+      ),
+    ),
+  );
+  render(<Board id="a" />);
+  await screen.findByText("Lyra");
+  expect(
+    within(screen.getByRole("row", { name: /Orion/ })).queryByTitle(
+      "1e200 milestone",
+    ),
+  ).toBeNull();
+  expect(
+    within(screen.getByRole("row", { name: /Lyra/ })).getByTitle(
+      "1e200 milestone",
+    ),
+  ).toBeTruthy();
+});

@@ -1,4 +1,5 @@
 import { catalog } from "./catalog.ts";
+import { threshold } from "./projects.ts";
 import { biomassRate } from "./records.ts";
 import type { Standing, Stats } from "./protocol.ts";
 export const metrics = {
@@ -16,9 +17,10 @@ export function size(s: Standing) {
   for (const item of units) sum += Math.floor(s.stock[item.id]);
   return sum;
 }
-export function stats(p: Standing): Standing & Stats {
+export function stats(p: Standing) {
   return {
     ...p,
+    milestone: p.harvest >= threshold,
     size: size(p),
     rate: biomassRate(p),
     territory: p.stock.territory,
