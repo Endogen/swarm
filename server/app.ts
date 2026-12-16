@@ -1,5 +1,5 @@
 import { randomBytes, randomUUID } from "node:crypto";
-import { devices, hash, setSession } from "./devices.ts";
+import { devices, hash } from "./devices.ts";
 import { DatabaseSync } from "node:sqlite";
 import express, {
   type Request,
@@ -107,7 +107,7 @@ export function openServer(file: string, options: Options = {}) {
         insert.run(id, hash(token), name, 0, JSON.stringify(colony));
         const p = { id, name, version: 0, colony };
         remember(p);
-        setSession(res, token);
+        access.setSession(res, token);
         return p;
       } catch (e) {
         if (!duplicateName(e) || attempt >= 4) throw e;
@@ -135,6 +135,7 @@ export function openServer(file: string, options: Options = {}) {
       res.locals.player = read(row);
       return next();
     }
+    if (req.path === "/devices/signin" && req.method === "POST") return next();
     if (req.path !== "/session" || req.method !== "POST")
       return res.sendStatus(401);
     signup(req, res, () => {

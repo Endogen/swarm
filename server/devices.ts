@@ -15,11 +15,38 @@ export function hash(token: string) {
   return createHash("sha256").update(token).digest("hex");
 }
 
-export function setSession(res: Response, token: string, linked = false) {
-  res.cookie(linked ? "swarm_device" : "swarm", token, {
-    ...cookie,
-    maxAge: year,
-  });
+// A browser shares cookies across ports. Persist one namespace per database
+// so restarts and port changes keep both the home and linked sessions.
+function sessionCookies(db: DatabaseSync) {
+  db.exec(`CREATE TABLE IF NOT EXISTS instance(
+    id INTEGER PRIMARY KEY CHECK(id=1), namespace TEXT NOT NULL
+  );
+  INSERT OR IGNORE INTO instance VALUES(1, lower(hex(randomblob(12))))`);
+  const suffix =
+    "_" + db.prepare("SELECT namespace FROM instance").get()!.namespace;
+  const deviceName = "swarm_device" + suffix;
+  function setSession(res: Response, token: string, linked = false) {
+    res.cookie(linked ? deviceName : "swarm" + suffix, token, {
+      ...cookie,
+      maxAge: year,
+    });
+  }
+  function read<T>(
+    cookies: Map<string, string>,
+    res: Response,
+    base: string,
+    find: (key: string) => T,
+  ) {
+    const scoped = cookies.get(base + suffix);
+    const token = scoped ?? cookies.get(base);
+    if (!token || !/^[a-f0-9]{64}$/.test(token)) return;
+    const key = hash(token);
+    const row = find(key);
+    if (!row) return;
+    if (!scoped) setSession(res, token, base === "swarm_device");
+    return { key, row };
+  }
+  return { read, setSession, deviceName };
 }
 
 // The original swarm cookie stays in place. Signing out or revoking a
@@ -40,26 +67,30 @@ export function devices(db: DatabaseSync) {
   const home = db.prepare(
     "SELECT id,name,version,state FROM players WHERE secret=?",
   );
+  const { read, setSession, deviceName } = sessionCookies(db);
   function lookup(req: Request, res: Response) {
-    const { cookie: cookies = "" } = req.headers;
-    const device = cookies.match(
-      /(?:^|;\s*)swarm_device=([a-f0-9]{64})(?:;|$)/,
-    )?.[1];
-    if (device) {
-      const key = hash(device);
-      const row = linked.get(key, Date.now());
-      if (row) {
-        res.locals.device = key;
-        return row;
-      }
-    }
-    const token = cookies.match(/(?:^|;\s*)swarm=([a-f0-9]{64})(?:;|$)/)?.[1];
-    return token && home.get(hash(token));
+    const cookies = new Map(
+      req.headers.cookie?.split(/;\s*/).map((pair) => {
+        const [name, value] = pair.split("=");
+        return [name, value];
+      }),
+    );
+    const device = read(cookies, res, "swarm_device", (key) =>
+      linked.get(key, Date.now()),
+    );
+    const original = read(cookies, res, "swarm", (key) => home.get(key));
+    if (device) res.locals.device = device.key;
+    return device?.row ?? original?.row;
   }
 
-  const issue = db.prepare(
-    "INSERT OR REPLACE INTO device_codes(player,secret,expires) VALUES(?,?,?)",
+  // A random row ID distinguishes replacements even within the same
+  // millisecond. Keep SQLite row IDs within JS safe integers. Expose only that ID to other tabs, never the secret.
+  const current = db.prepare(
+    "SELECT rowid AS id FROM device_codes WHERE player=? AND expires>?",
   );
+  const issue =
+    db.prepare(`INSERT OR REPLACE INTO device_codes(rowid,player,secret,expires)
+    VALUES(random() & 0x1fffffffffffff,?,?,?) RETURNING rowid AS id`);
   const redeem =
     db.prepare(`DELETE FROM device_codes WHERE secret=? AND expires>? AND player<>?
     RETURNING player`);
@@ -71,14 +102,19 @@ export function devices(db: DatabaseSync) {
   const revoke = db.prepare("DELETE FROM device_sessions WHERE player=?");
   const cancel = db.prepare("DELETE FROM device_codes WHERE player=?");
   const router = Router();
+  router.get("/status", (_req, res) => {
+    res.json(current.get(res.locals.player.id, Date.now()) ?? {});
+  });
   router.use((req, res, next) => {
-    if (req.body?.playerId !== res.locals.player.id) return res.sendStatus(409);
+    if (req.body?.playerId !== (res.locals.player?.id ?? null))
+      return res.sendStatus(409);
     next();
   });
   router.post("/code", (req, res) => {
     const code = randomBytes(6).toString("hex").toUpperCase();
-    issue.run(req.body.playerId, hash(code), Date.now() + deviceCodeLifetimeMs);
-    res.json({ code: code.match(/.{4}/g)!.join("-") });
+    const expires = Date.now() + deviceCodeLifetimeMs;
+    const { id } = issue.get(req.body.playerId, hash(code), expires)!;
+    res.json({ id, expires, code: code.match(/.{4}/g)!.join("-") });
   });
   router.post(
     "/signin",
@@ -92,7 +128,7 @@ export function devices(db: DatabaseSync) {
           : "";
       const now = Date.now();
       // DELETE ... RETURNING consumes the code exactly once, even on parallel submissions.
-      const target = redeem.get(hash(normalized), now, playerId);
+      const target = redeem.get(hash(normalized), now, playerId ?? "");
       if (!target)
         return res.status(400).json({ error: "Invalid sign-in code" });
       const token = randomBytes(32).toString("hex");
@@ -105,7 +141,7 @@ export function devices(db: DatabaseSync) {
   router.post("/signout", (_req, res) => {
     if (!res.locals.device) return res.sendStatus(409);
     disconnect.run(res.locals.device);
-    res.clearCookie("swarm_device", cookie);
+    res.clearCookie(deviceName, cookie);
     res.json({});
   });
   router.post("/revoke", (req, res) => {
@@ -114,5 +150,5 @@ export function devices(db: DatabaseSync) {
     cancel.run(req.body.playerId);
     res.json({});
   });
-  return { lookup, router };
+  return { lookup, router, setSession };
 }

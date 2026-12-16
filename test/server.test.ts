@@ -380,3 +380,111 @@ test("linked sessions expire on the server and sign-in attempts are limited", as
   assert.equal((await api.request("session", a.cookie)).status, 200);
   assert.equal((await api.request("devices/code", a.cookie)).status, 409);
 });
+
+test("independent databases keep separate cookies and adopt only their own legacy sessions", async (t) => {
+  const a = await serve(),
+    b = await serve();
+  t.after(a.close);
+  t.after(b.close);
+  const first = await joinGame(a.request);
+  const second = await joinGame(b.request);
+  const name = (cookie: string) => cookie.split("=")[0];
+  assert.notEqual(name(first.cookie), name(second.cookie));
+  const cookies = second.cookie + "; " + first.cookie;
+  assert.equal(
+    (await (await a.request("session", cookies)).json()).id,
+    first.player.id,
+  );
+  assert.equal(
+    (await (await b.request("session", cookies)).json()).id,
+    second.player.id,
+  );
+  const legacy = "swarm=" + first.cookie.split("=")[1];
+  assert.equal(
+    (await b.request("session", legacy)).headers.get("set-cookie"),
+    null,
+  );
+  const migrated = await a.request("session", legacy);
+  assert.equal(migrated.headers.get("set-cookie")?.split(";")[0], first.cookie);
+  const { code } = await (
+    await a.request("devices/code", first.cookie, { playerId: first.player.id })
+  ).json();
+  const home = await joinGame(a.request);
+  const linked = await a.request("devices/signin", home.cookie, {
+    playerId: home.player.id,
+    code,
+  });
+  const device = linked.headers.get("set-cookie")!.split(";")[0];
+  const oldPair =
+    "swarm_device=" +
+    device.split("=")[1] +
+    "; swarm=" +
+    home.cookie.split("=")[1];
+  const upgrade = await a.request("session", oldPair);
+  assert.equal((await upgrade.json()).id, first.player.id);
+  assert.deepEqual(
+    upgrade.headers
+      .getSetCookie()
+      .map((c) => c.split(";")[0])
+      .sort(),
+    [home.cookie, device].sort(),
+  );
+  const logout = await a.request("devices/signout", device, {
+    playerId: first.player.id,
+  });
+  assert.equal(name(logout.headers.get("set-cookie")!), name(device));
+  assert.equal(
+    (await (await a.request("session", oldPair)).json()).id,
+    home.player.id,
+  );
+});
+
+test("a fresh browser can link at the signup limit without adding a player", async (t) => {
+  const api = await serve(":memory:", { refreshMs: 0, signupsPerHour: 1 });
+  t.after(api.close);
+  const { player, cookie } = await joinGame(api.request);
+  const { code } = await (
+    await api.request("devices/code", cookie, { playerId: player.id })
+  ).json();
+  assert.equal((await api.request("session", "", {})).status, 429);
+  const signin = (code: string) =>
+    api.request("devices/signin", "", { code, playerId: null });
+  assert.equal(
+    (await api.request("devices/signin", cookie, { code, playerId: null }))
+      .status,
+    409,
+  );
+  const login = await signin(code);
+  assert.equal(login.status, 200);
+  const link = login.headers.get("set-cookie")!.split(";")[0];
+  const board = await (await api.request("board", link)).json();
+  assert.equal(board.total, 1);
+  assert.equal(board.you.id, player.id);
+  assert.equal((await api.request("session", "", {})).status, 429);
+  for (let i = 1; i < 10; i++) assert.equal((await signin(code)).status, 400);
+  assert.equal((await signin(code)).status, 429);
+});
+
+test("only the current issuance is visible until use, revocation or expiry", async (t) => {
+  const api = await serve();
+  t.after(api.close);
+  const { player, cookie } = await joinGame(api.request);
+  const issue = async () =>
+    (await api.request("devices/code", cookie, { playerId: player.id })).json();
+  const current = async () =>
+    (await api.request("devices/status", cookie)).json();
+  const one = await issue();
+  assert.ok(one.id);
+  assert.deepEqual(await current(), { id: one.id });
+  const two = await issue();
+  assert.notEqual(one.id, two.id);
+  assert.deepEqual(await current(), { id: two.id });
+  await api.request("devices/signin", "", { code: two.code, playerId: null });
+  assert.deepEqual(await current(), {});
+  await issue();
+  await api.request("devices/revoke", cookie, { playerId: player.id });
+  assert.deepEqual(await current(), {});
+  const last = await issue();
+  t.mock.method(Date, "now", () => last.expires);
+  assert.deepEqual(await current(), {});
+});
