@@ -1,4 +1,5 @@
 import { randomBytes, randomUUID } from "node:crypto";
+import { command } from "../game/projects.ts";
 import { devices, hash } from "./devices.ts";
 import { DatabaseSync } from "node:sqlite";
 import express, {
@@ -39,8 +40,20 @@ function standing({
 }: Pick<Player, "id" | "name"> & {
   colony: Colony;
 }): Standing {
-  const { at, ascensions, harvest, stock } = colony;
-  return { id, name, at, ascensions, harvest, stock };
+  const { at, ascensions, harvest, stock, projects, title, emblem, world } =
+    colony;
+  return {
+    id,
+    name,
+    at,
+    ascensions,
+    harvest,
+    stock,
+    projects,
+    title,
+    emblem,
+    world,
+  };
 }
 function apply(p: Player, body: Record<string, unknown>) {
   switch (body.type) {
@@ -61,7 +74,7 @@ function apply(p: Player, body: Record<string, unknown>) {
       p.colony = ascend(p.colony);
       break;
     default:
-      throw Error("Unknown action");
+      p.colony = command(p.colony, body);
   }
   p.version++;
 }
@@ -155,7 +168,12 @@ export function openServer(file: string, options: Options = {}) {
     const s = colonies.get(req.params.id);
     if (!s) return res.sendStatus(404);
     const c = advance({ ...s, log: [] }, Date.now());
-    res.json(stats(standing({ id: s.id, name: s.name, colony: c })));
+    const { projects, ...visible } = standing({
+      id: s.id,
+      name: s.name,
+      colony: c,
+    });
+    res.json(stats(visible));
   });
   app.post("/api/action", (req, res) => {
     const player: Player = res.locals.player;

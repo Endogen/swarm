@@ -21,6 +21,7 @@ export type Stats = {
   ascensions: number;
 };
 export type BoardRow = Pick<Player, "id" | "name"> &
+  Pick<Colony, "title" | "emblem"> &
   Stats & { rank: number; change?: number };
 export type BoardPage = {
   metric: Metric;
@@ -31,7 +32,9 @@ export type BoardPage = {
   nearby?: BoardRow[];
   rows: BoardRow[];
 };
+import type { ProjectAction } from "./projects.ts";
 export type Action =
+  | ProjectAction
   | { type: "buy"; id: string; order: Order }
   | { type: "ascend" }
   | { type: "rename"; name: string };

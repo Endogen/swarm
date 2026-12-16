@@ -179,3 +179,10 @@
 - Checked all 146 tests with coverage, both production builds, Docker, formatting and git diff checks. Peak crapper score was 9.8. Dryer found no duplicates at 0.8. Strengthened tests after mutation checks, catching all 48 final selected mutations. Tested solo and ranked paths in isolated Chrome profiles, including clock recovery, old records and level 100 in English and German at 320, 390, 768 and 1440 pixels.
 - Backed up the local database with the SQLite backup API, verified integrity and restarted the preview. Confirmed unchanged players, device sessions, codes and rank history. Compared the served pages and fingerprinted CSS and JS with the tested files.
 - Evaluated late-game costs separately. The simulated colony reached 1.53e200 biomass at ascension 40. Its remaining metabolism and hatchery levels cost about 4.02e62 together. Earning 30 minutes of the starting rate took 331 seconds with growing drones and 1,800 seconds with a full population. No economy changes were applied.
+
+## Colony projects and titles · 2026-12-17
+
+- Started from clean main at 8b6e613. Traced production, ascension, old saves, linked sessions and public rankings. Chose one active project funded from 25% of new production. Lifetime production, peaks and rankings stay gross. Time counts while producing and stops at completion.
+- Inspected Vesper Prime and created three wide reward scenes in its style. Encoded them as WebP for the same deployment paths as the original art.
+- Reproduced missing funding, offline completion, earned cosmetics, backup validation and linked-device behavior with failing tests. Integrated the funding interval with the existing analytical simulation, including worker saturation. Used lifetime records to award existing colonies their known achievements and kept progress private on ranked servers.
+- Verified 75 Node tests including exact unlock thresholds, pausing, switching, ascension, backups, rejected actions, offline completion and a second device after restart. Checked TypeScript.

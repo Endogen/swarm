@@ -91,6 +91,8 @@ function pageOf(
     return {
       ...snapshot(row),
       name: row.name,
+      title: row.title,
+      emblem: row.emblem,
       rank,
       change: before === undefined ? undefined : before - rank,
     };

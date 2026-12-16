@@ -8,6 +8,7 @@ import {
   type Colony,
   type LogEntry,
 } from "./model.ts";
+import { command, validRewards } from "./projects.ts";
 import { workers } from "./catalog.ts";
 import { restoreRecords } from "./legacy.ts";
 import { withRecords, type Records } from "./records.ts";
@@ -76,6 +77,7 @@ function validColony(c: Colony) {
     level(c.ascensions) &&
     total(c.harvest) &&
     (c.records === undefined || validRecords(c.records, c.at)) &&
+    validRewards(c) &&
     validStock(c.stock) &&
     validLog(c.log, c.at)
   );
@@ -204,6 +206,10 @@ export function saveAction(
     case "rename":
       player.name = validName(action.name);
       break;
+    case "adjust":
+      break;
+    default:
+      player.colony = command(player.colony, action);
   }
   player.version++;
   return write(store, player);

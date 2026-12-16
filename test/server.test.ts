@@ -749,3 +749,58 @@ test("the first retained uncapped hour survives pruning and restarts", async (t)
     if (h !== 72) api.close();
   }
 });
+
+test("linked devices share server-timed projects and publish only equipped rewards", async (t) => {
+  let now = Date.now();
+  t.mock.method(Date, "now", () => now);
+  const dir = mkdtempSync(join(tmpdir(), "projects-")),
+    file = join(dir, "test.sqlite");
+  let api = await serve(file);
+  t.after(() => {
+    api.close();
+    rmSync(dir, { recursive: true });
+  });
+  const { player, cookie } = await joinGame(api.request);
+  const action = (body: object, version = 0, from = cookie) =>
+    api.request("action", from, { ...body, version });
+  const start = { type: "project", id: "orbit", elapsed: 7200000 };
+  assert.equal((await action(start)).status, 400);
+  api.close();
+  player.colony.harvest = 1e200;
+  player.colony.stock.drone = 1;
+  const db = new DatabaseSync(file);
+  db.prepare("UPDATE players SET state=?").run(JSON.stringify(player.colony));
+  db.close();
+  api = await serve(file);
+  assert.equal((await action(start)).status, 200);
+  assert.equal((await action({ type: "title", id: "orbit" }, 1)).status, 400);
+  const { code } = await (
+    await api.request("devices/code", cookie, { playerId: player.id })
+  ).json();
+  const linked = await api.request("devices/signin", "", {
+    code,
+    playerId: null,
+  });
+  const second = linked.headers.get("set-cookie")!.split(";")[0];
+  now += 7200000;
+  const detail = await (
+    await api.request("player/" + player.id, second)
+  ).json();
+  assert.equal(detail.stock.meat, player.colony.stock.meat + 5400);
+  assert.ok(!("projects" in detail));
+  const dressed = await (
+    await action({ type: "title", id: "orbit" }, 1, second)
+  ).json();
+  assert.equal(dressed.colony.projects.active, null);
+  assert.equal(
+    (await action({ type: "emblem", enabled: true }, 2)).status,
+    200,
+  );
+  api.close();
+  api = await serve(file);
+  const board = await (await api.request("board", second)).json();
+  assert.equal(board.you.title, "orbit");
+  assert.equal(board.you.emblem, true);
+  assert.equal(board.you.rate, 1);
+  assert.ok(!("projects" in board.you));
+});

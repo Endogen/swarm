@@ -15,6 +15,14 @@ import {
   withRecords,
   type Records,
 } from "./records.ts";
+import {
+  durations,
+  progress,
+  share,
+  type Funding,
+  type Title,
+  type World,
+} from "./projects.ts";
 export { catalog };
 export type Order = number | "max";
 export type LogEntry = { time: number; id: string; quantity: number };
@@ -25,6 +33,10 @@ export type Colony = {
   harvest: number;
   log: LogEntry[];
   records?: Records;
+  projects?: Funding;
+  title?: Title;
+  world?: World;
+  emblem?: boolean;
 };
 export const limit = 1e200;
 export const maxAscensions = 100;
@@ -66,6 +78,7 @@ export function production(c: Colony): Stock {
   for (const unit of workers) rates[unit.output] = s[unit.id] * output(c, unit);
   for (const unit of [...structures, ...scouts])
     rates[unit.output] += s[unit.id] * output(c, unit);
+  if (c.projects?.active) rates.meat *= 1 - share;
   return rates;
 }
 // Integrate the finite chain analytically. Each higher tier contributes
@@ -127,8 +140,33 @@ function cascade(c: Colony, dt: number) {
     stock = step.stock;
     dt -= step.dt;
   }
-  stock.meat += earned;
   return { stock, earned };
+}
+// Only divert new production. When a project ends mid-interval the
+// funded portion follows the same growing worker chain as gross harvest.
+function credit(
+  c: Colony,
+  now: number,
+  stock: Stock,
+  earned: number,
+): Partial<Colony> {
+  const id = c.projects?.active;
+  if (!id || !earned) {
+    stock.meat += earned;
+    return {};
+  }
+  const prior = progress(c, id),
+    remaining = durations[id] - prior;
+  const elapsed = Math.min(remaining, now - c.at);
+  const funded =
+    elapsed === now - c.at ? earned : cascade(c, elapsed / 1000).earned;
+  stock.meat += earned - funded * share;
+  return {
+    projects: {
+      active: elapsed === remaining ? null : id,
+      elapsed: { ...c.projects?.elapsed, [id]: prior + elapsed },
+    },
+  };
 }
 export function advance(c: Colony, now: number): Colony {
   if (now <= c.at) return c;
@@ -137,9 +175,10 @@ export function advance(c: Colony, now: number): Colony {
     rates = production(c);
   for (const key of resources.slice(1))
     stock[key] = Math.min(limit, stock[key] + rates[key] * dt);
+  const funding = credit(c, now, stock, earned);
   const harvest = c.harvest + earned;
   const records = produced(c, stock, rates.territory * dt);
-  return { ...c, stock, at: now, harvest, records };
+  return { ...c, ...funding, stock, at: now, harvest, records };
 }
 function lookup(id: string) {
   const item = catalog.find((x) => x.id === id);
@@ -204,6 +243,7 @@ export function ascend(c: Colony): Colony {
   if (c.stock.energy < ascensionCost || c.ascensions >= maxAscensions)
     throw new Error("Ascension unavailable");
   return {
+    ...c,
     ...start(c.at),
     ascensions: c.ascensions + 1,
     harvest: c.harvest,

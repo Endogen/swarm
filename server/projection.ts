@@ -11,8 +11,8 @@ function eligible(s: Standing) {
 }
 
 function project(s: Standing, now: number): Standing {
-  const { at, stock, harvest } = advance({ ...s, log: [] }, now);
-  return { ...s, at, stock, harvest };
+  const { at, stock, harvest, projects } = advance({ ...s, log: [] }, now);
+  return { ...s, at, stock, harvest, projects };
 }
 
 // Save only projections that crossed a worker limit. Ordinary refreshes
