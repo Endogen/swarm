@@ -23,7 +23,7 @@ import { solo } from "./edition.ts";
 import { useSolo } from "./solo.ts";
 import { DeviceAccess, StartupSignIn } from "./DeviceAccess.tsx";
 import { SaveTransfer } from "./SaveTransfer.tsx";
-import { useSession } from "./session.ts";
+import { useSession, signInQuery } from "./session.ts";
 import { useGuide, type Guide } from "./guide.ts";
 import { Overview, Workshop, Resources, type Controls } from "./Colony.tsx";
 import { ascensionCost } from "../game/model.ts";
@@ -446,23 +446,32 @@ function ClockNotice({ game }: { game: Game }) {
     </div>
   );
 }
+function StartupAccess({ direct }: { direct: boolean }) {
+  return (
+    <main className="startup">
+      <section className="panel">
+        <SwarmMark />
+        <h1>{t("device.title")}</h1>
+        {!direct && <p>{t("error.signup")}</p>}
+        <p>{t("device.existing")}</p>
+        <StartupSignIn />
+        <button
+          className="retry"
+          onClick={() => (direct ? location.replace("/") : location.reload())}
+        >
+          {t(direct ? "device.start" : "device.retry")}
+        </button>
+      </section>
+    </main>
+  );
+}
+function signedOut(problem: Game["problem"]) {
+  return problem === "error.session" && location.search === signInQuery;
+}
 function Startup({ game, onRecovery }: { game: Game; onRecovery: () => void }) {
   const { busy, problem, error } = game;
-  if (!solo && problem === "error.signup")
-    return (
-      <main className="startup">
-        <section className="panel">
-          <SwarmMark />
-          <h1>{t("device.title")}</h1>
-          <p>{t(problem)}</p>
-          <p>{t("device.existing")}</p>
-          <StartupSignIn />
-          <button className="retry" onClick={() => location.reload()}>
-            {t("device.retry")}
-          </button>
-        </section>
-      </main>
-    );
+  if (!solo && (problem === "error.signup" || signedOut(problem)))
+    return <StartupAccess direct={problem !== "error.signup"} />;
   if (solo && "damaged" in game && game.damaged)
     return (
       <main className="startup">

@@ -4,6 +4,8 @@ import type { Action, Player, Session } from "../game/protocol.ts";
 import { t, errorKey } from "./i18n.ts";
 import type { Key } from "./locales/en.ts";
 
+export const signInQuery = "?signin";
+
 export class RequestError extends Error {
   key: Key;
   constructor(key: Key) {
@@ -150,6 +152,20 @@ function older(player: Session, previous: Session) {
   );
 }
 
+async function firstSession(): Promise<Session> {
+  if (location.search === signInQuery) {
+    // A fresh device can redeem a code without taking a registration slot.
+    const session = await request("session");
+    history.replaceState(null, "", "/");
+    return session;
+  }
+  const connect = () => request("session", {});
+  // The browser applies Set-Cookie before the next waiting tab connects.
+  return navigator.locks
+    ? navigator.locks.request("swarm.ranked.connect", connect)
+    : connect();
+}
+
 function useSnapshot() {
   const [rank, setRank] = useState(0);
 
@@ -171,13 +187,7 @@ function useSnapshot() {
   async function load() {
     // Only the first request can register a colony. Later polls are read-only.
     if (latest.current) return accept(await request("session"));
-    const connect = () => request("session", {});
-    // The browser applies Set-Cookie before the next waiting tab connects.
-    accept(
-      await (navigator.locks
-        ? navigator.locks.request("swarm.ranked.connect", connect)
-        : connect()),
-    );
+    accept(await firstSession());
   }
   return {
     rank,

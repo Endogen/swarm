@@ -182,6 +182,8 @@ export const de: Record<Key, string> = {
     "Melde dich auf diesem Gerät bei deiner bestehenden Ranglistenkolonie an.",
   "device.existing":
     "Schon eine Kolonie? Erstelle auf dem anderen Gerät in den Einstellungen einen Code.",
+  "device.start": "Neue Kolonie starten",
+  "device.direct": "Direktlink zur Anmeldung",
   "device.retry": "Registrierung erneut versuchen",
   "settings.conflict":
     "Dein Name wurde auf einem anderen Gerät oder Tab zu {name} geändert.",

@@ -1822,6 +1822,10 @@ dialog:has(> section > .deviceSignIn) h2 {
   color: var(--text);
 }
 
+.deviceSignIn a {
+  color: var(--mint);
+  text-underline-offset: 3px;
+}
 .startup {
   display: grid;
   place-items: center;

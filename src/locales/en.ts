@@ -178,6 +178,8 @@ export const en = {
   "device.fresh": "Sign in to your existing ranked colony on this device.",
   "device.existing":
     "Already have a colony? Create a code in Settings on your other device.",
+  "device.start": "Start a new colony",
+  "device.direct": "Direct sign-in link",
   "device.retry": "Retry registration",
   "settings.conflict": "Your name changed to {name} on another device or tab.",
   "settings.current": "Use current name",

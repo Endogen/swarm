@@ -8,7 +8,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { deviceCodeLifetimeMs } from "../game/protocol.ts";
-import { request, RequestError } from "./session.ts";
+import { request, RequestError, signInQuery } from "./session.ts";
 import { rich, t } from "./i18n.ts";
 import { Modal } from "./common.tsx";
 import type { Key } from "./locales/en.ts";
@@ -176,6 +176,18 @@ function CodeDialog({
               </b>
             ),
           })}
+          {creating && (
+            <>
+              {" "}
+              <a
+                href={"/" + signInQuery}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                {t("device.direct")}
+              </a>
+            </>
+          )}
         </p>
         <label htmlFor="device-code">{t("device.label")}</label>
         <CodeField devices={devices} />

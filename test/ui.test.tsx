@@ -778,6 +778,11 @@ it("creates a private code in ranked settings and confirms revocation", async ()
   );
   expect(dialog.getByText(/Use once within 5 minutes/)).toBeTruthy();
   expect(dialog.getByText(/Settings → Enter code/)).toBeTruthy();
+  expect(
+    dialog
+      .getByRole("link", { name: "Direct sign-in link" })
+      .getAttribute("href"),
+  ).toBe("/?signin");
   expect(fetch).toHaveBeenLastCalledWith(
     "/api/devices/code",
     expect.objectContaining({
@@ -1204,4 +1209,24 @@ it("shows personal records and recognizes crossing the previous lifetime limit",
     "1e200 milestone",
   ])
     expect(screen.getByText(value)).toBeTruthy();
+});
+
+it("opens the direct sign-in link on a fresh device without registering a guest", async () => {
+  const replace = vi.fn();
+  vi.stubGlobal("location", { search: "?signin", replace });
+  vi.stubGlobal("matchMedia", () => ({ matches: true }));
+  const fetch = vi.fn(async () => new Response(null, { status: 401 }));
+  vi.stubGlobal("fetch", fetch);
+  render(<App />);
+  await screen.findByText("Enter code");
+  expect(fetch).toHaveBeenCalledOnce();
+  expect(fetch).toHaveBeenCalledWith(
+    "/api/session",
+    expect.objectContaining({ method: "GET" }),
+  );
+  press("Enter code");
+  expect(screen.getByLabelText("One-time code")).toBeTruthy();
+  press("Cancel");
+  press("Start a new colony");
+  expect(replace).toHaveBeenCalledWith("/");
 });
