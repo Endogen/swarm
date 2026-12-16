@@ -1,3 +1,4 @@
+import { biomassRate } from "./records.ts";
 import type { Colony } from "./model.ts";
 
 const hour = 3600000;
@@ -8,11 +9,21 @@ export const durations = {
   galactic: 24 * hour,
 };
 export type Project = keyof typeof durations;
+export const minimumRate: Record<Project, number> = {
+  hive: 1e150,
+  orbit: 1e175,
+  stellar: 1e200,
+  galactic: 1e220,
+};
+export function meetsRate(c: Colony, id: Project) {
+  return biomassRate(c) >= minimumRate[id];
+}
 export type World = Exclude<Project, "orbit">;
 export const projects = Object.keys(durations) as Project[];
 export const threshold = 1e200;
 export const share = 0.25;
 export type Funding = {
+  rated?: true;
   active: Project | null;
   elapsed: Partial<Record<Project, number>>;
 };
@@ -57,13 +68,15 @@ export type ProjectAction =
   | { type: "title"; id: Title | null }
   | { type: "emblem"; enabled: boolean };
 
+function available(c: Colony, id: unknown): id is Project {
+  return isProject(id) && !complete(c, id) && meetsRate(c, id);
+}
 function fund(c: Colony, id: unknown) {
   if (c.harvest < threshold) throw Error("Project unavailable");
-  if (id !== null && (!isProject(id) || complete(c, id)))
-    throw Error("Project unavailable");
+  if (id !== null && !available(c, id)) throw Error("Project unavailable");
   const funding = c.projects ?? { active: null, elapsed: {} };
   if (funding.active === id) throw Error("Project unavailable");
-  return { ...c, projects: { ...funding, active: id } };
+  return { ...c, projects: { ...funding, active: id, rated: true as const } };
 }
 
 function selectReward<T>(

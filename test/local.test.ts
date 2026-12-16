@@ -472,3 +472,24 @@ test("partial legacy histories recover scaled territory costs even when purchase
     expected,
   );
 });
+
+test("the project upgrade honors time before first load only once", () => {
+  const db = store(),
+    p = openSave(db, 0);
+  p.colony.harvest = 1e200;
+  p.colony.stock.drone = 1;
+  p.colony.projects = { active: "hive", elapsed: {} };
+  db.setItem(saveKey, JSON.stringify(p));
+  const migrated = openSave(db, 60000);
+  assert.equal(migrated.colony.projects?.elapsed.hive, 60000);
+  assert.equal(migrated.colony.stock.meat, 80);
+  const reload = openSave(db, 120000);
+  assert.equal(reload.colony.projects?.elapsed.hive, 60000);
+  assert.equal(reload.colony.stock.meat, 140);
+  const backup = parseBackup(
+    JSON.stringify({ format: saveKey, name: p.name, colony: p.colony }),
+  );
+  const restored = saveAction(db, reload, { type: "restore", backup }, 1800000);
+  assert.equal(restored.colony.projects?.active, null);
+  assert.equal(restored.colony.projects?.elapsed.hive, 1800000);
+});

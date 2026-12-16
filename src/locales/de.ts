@@ -23,11 +23,15 @@ export const de: Record<Key, string> = {
   "reward.show": "Emblem tragen",
   "reward.hide": "Emblem ablegen",
   "project.body":
-    "Ein Projekt nutzt {percent} % deiner neuen Biomasse, auch offline. Deine gesamte Produktion zählt weiter zur Gesamtbiomasse. Du kannst jederzeit pausieren oder wechseln. Fortschritt und kosmetische Belohnungen bleiben beim Aufstieg erhalten.",
+    "Ein Projekt nutzt {percent} % deiner neuen Biomasse. Unter der Mindestrate pausieren Beitrag und Fortschritt. Beide starten automatisch wieder, auch offline. Deine gesamte Produktion zählt zur Gesamtbiomasse. Fortschritt und Belohnungen bleiben beim Aufstieg erhalten.",
   "project.requirement":
     "Projekte werden ab {n} Gesamtbiomasse freigeschaltet. Du hast {have}.",
   "project.funding": "{percent} % der Produktion",
-  "project.idle": "Zum Fortsetzen eine Drohne ausbrüten",
+  "project.minimum": "Mindestrate · {rate}/s",
+  "project.gross": "Bruttoproduktion · {rate}/s",
+  "project.needs": "Benötigt {rate}/s",
+  "project.waiting": "Wartet auf Produktion",
+  "project.low": "Unter Mindestrate",
   "project.ready": "Bereit",
   "project.active": "In Arbeit",
   "project.paused": "Pausiert",

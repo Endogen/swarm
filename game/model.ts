@@ -17,6 +17,8 @@ import {
 } from "./records.ts";
 import {
   durations,
+  meetsRate,
+  type Project,
   progress,
   share,
   type Funding,
@@ -78,7 +80,8 @@ export function production(c: Colony): Stock {
   for (const unit of workers) rates[unit.output] = s[unit.id] * output(c, unit);
   for (const unit of [...structures, ...scouts])
     rates[unit.output] += s[unit.id] * output(c, unit);
-  if (c.projects?.active) rates.meat *= 1 - share;
+  if (c.projects?.active && meetsRate(c, c.projects.active))
+    rates.meat *= 1 - share;
   return rates;
 }
 // Integrate the finite chain analytically. Each higher tier contributes
@@ -150,40 +153,78 @@ function cascade(c: Colony, dt: number) {
   for (const { id } of workers) stock[id] = population(stock[id]);
   return { stock, earned };
 }
-// Only divert new production. When a project ends mid-interval the
-// funded portion follows the same growing worker chain as gross harvest.
+// Drone output cannot fall between orders. Find the first eligible
+// millisecond, including when a worker tier saturates during the wait.
+function fundingDelay(c: Colony, id: Project, span: number, stock: Stock) {
+  if (meetsRate(c, id)) return 0;
+  if (!meetsRate({ ...c, stock }, id)) return span;
+  let lo = 0,
+    hi = Math.ceil(span);
+  while (hi - lo > 1) {
+    const mid = lo + Math.floor((hi - lo) / 2);
+    const trial = cascade(c, mid / 1000);
+    if (meetsRate({ ...c, stock: trial.stock }, id)) hi = mid;
+    else lo = mid;
+  }
+  return Math.min(span, hi);
+}
+
+// Integrate only the funded part. Gross harvest and worker growth always
+// use the uninterrupted interval, independently of cosmetic progress.
 function credit(
   c: Colony,
-  now: number,
+  span: number,
   stock: Stock,
   earned: number,
+  legacy: boolean,
 ): Partial<Colony> {
   const id = c.projects?.active;
   if (!id || !earned) {
     stock.meat += earned;
     return {};
   }
+  const delay = legacy ? 0 : fundingDelay(c, id, span, stock);
+  if (delay === span) {
+    stock.meat += earned;
+    return {};
+  }
   const prior = progress(c, id),
     remaining = durations[id] - prior;
-  const span = now - c.at;
-  const elapsed = Math.min(remaining, span);
-  const funded = elapsed === span ? earned : cascade(c, elapsed / 1000).earned;
+  const elapsed = Math.min(remaining, span - delay);
+  const origin = delay ? { ...c, stock: cascade(c, delay / 1000).stock } : c;
+  const funded =
+    elapsed === span ? earned : cascade(origin, elapsed / 1000).earned;
   stock.meat += earned - funded * share;
   return {
     projects: {
+      ...c.projects,
       active: elapsed === remaining ? null : id,
       elapsed: { ...c.projects?.elapsed, [id]: prior + elapsed },
     },
   };
 }
-export function advance(c: Colony, now: number): Colony {
+
+export function advance(c: Colony, now: number) {
+  return simulate(c, now, false);
+}
+
+// Keep time already paid for under the original project rules.
+export function settleProjects(c: Colony, cutover: number): Colony {
+  if (!c.projects?.active || c.projects.rated) return c;
+  return simulate(
+    { ...c, projects: { ...c.projects, rated: true } },
+    cutover,
+    true,
+  );
+}
+function simulate(c: Colony, now: number, legacy: boolean): Colony {
   if (now <= c.at) return c;
   const dt = (now - c.at) / 1000,
     { stock, earned } = cascade(c, dt),
     rates = production(c);
   for (const key of resources.slice(1))
     stock[key] = Math.min(limit, stock[key] + rates[key] * dt);
-  const funding = credit(c, now, stock, earned);
+  const funding = credit(c, now - c.at, stock, earned, legacy);
   const harvest = c.harvest + earned;
   const records = produced(c, stock, rates.territory * dt);
   return { ...c, ...funding, stock, at: now, harvest, records };

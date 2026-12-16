@@ -587,7 +587,7 @@ it("collects a first title before late-game projects unlock", async () => {
 it("saves funding and equips offline rewards in both languages", async () => {
   const clock = vi.spyOn(Date, "now").mockReturnValue(1000);
   const colony = start(1000);
-  colony.stock.drone = 1;
+  colony.stock.drone = 1e150;
   colony.harvest = 1e200;
   localStorage.setItem(
     saveKey,
@@ -643,6 +643,8 @@ it("can switch funding and wear the orbital emblem independently of a title", as
   vi.spyOn(Date, "now").mockReturnValue(1000);
   const colony = start(1000);
   colony.harvest = 1e200;
+  colony.stock.drone = 1e200;
+  colony.stock.metabolism = 70;
   colony.projects = { active: "hive", elapsed: { orbit: 7200000 } };
   localStorage.setItem(
     saveKey,
@@ -651,7 +653,7 @@ it("can switch funding and wear the orbital emblem independently of a title", as
   render(<App />);
   await screen.findByText("Vesper Prime");
   press("Projects");
-  expect(screen.getByText("Hatch a drone to continue")).toBeTruthy();
+  expect(screen.getByText("In progress")).toBeTruthy();
   press("Switch to Galactic Swarm");
   await screen.findByRole("button", { name: "Pause Galactic Swarm" });
   press("Equip emblem");
@@ -663,4 +665,37 @@ it("can switch funding and wear the orbital emblem independently of a title", as
   press("Projects");
   press("Remove emblem");
   await screen.findByRole("button", { name: "Equip emblem" });
+});
+it("shows gross requirements and blocks low rates without blocking Pause", async () => {
+  vi.spyOn(Date, "now").mockReturnValue(1000);
+  const colony = start(1000);
+  colony.stock.drone = 1e175;
+  colony.harvest = 1e200;
+  colony.projects = {
+    active: "stellar",
+    elapsed: { stellar: 10000 },
+    rated: true,
+  };
+  localStorage.setItem(
+    saveKey,
+    JSON.stringify({ name: "Vega", id: "a", version: 0, colony }),
+  );
+  render(<App />);
+  await screen.findByText("Vesper Prime");
+  expect(screen.getByText(/Needs 1e200\/s/)).toBeTruthy();
+  press("Projects");
+  expect(screen.getByText("Gross biomass · 1e175/s")).toBeTruthy();
+  expect(
+    screen
+      .getByRole("button", { name: "Switch to Galactic Swarm" })
+      .hasAttribute("disabled"),
+  ).toBe(true);
+  expect(screen.getByText("Minimum · 1e220/s")).toBeTruthy();
+  press("Pause Stellar Colony");
+  const resume = await screen.findByRole("button", {
+    name: "Resume Stellar Colony",
+  });
+  expect(resume.hasAttribute("disabled")).toBe(true);
+  press("Start Orbital Swarm");
+  await screen.findByRole("button", { name: "Pause Orbital Swarm" });
 });

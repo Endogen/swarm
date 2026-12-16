@@ -22,11 +22,15 @@ export const en = {
   "reward.show": "Equip emblem",
   "reward.hide": "Remove emblem",
   "project.body":
-    "One project at a time uses {percent}% of new biomass, even offline. All production still counts toward your lifetime total. Pause or switch anytime. Progress and cosmetic rewards survive ascension.",
+    "One project at a time uses {percent}% of new biomass. Below its minimum rate, both funding and progress pause. They resume automatically, even offline. All production counts toward your lifetime total. Progress and rewards survive ascension.",
   "project.requirement":
     "Unlock projects at {n} lifetime biomass. You have {have}.",
   "project.funding": "{percent}% of new biomass",
-  "project.idle": "Hatch a drone to continue",
+  "project.minimum": "Minimum · {rate}/s",
+  "project.gross": "Gross biomass · {rate}/s",
+  "project.needs": "Needs {rate}/s",
+  "project.waiting": "Waiting for production",
+  "project.low": "Below minimum",
   "project.ready": "Ready to start",
   "project.active": "In progress",
   "project.paused": "Paused",

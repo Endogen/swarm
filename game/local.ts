@@ -1,5 +1,6 @@
 import {
   advance,
+  settleProjects,
   ascend,
   buy,
   catalog,
@@ -152,13 +153,20 @@ function newSave(
     id: crypto.randomUUID(),
     version: 0,
     name: backup.name,
-    colony: resume(backup.colony, now),
+    colony: resume(settleProjects(backup.colony, now), now),
   });
 }
 export function openSave(store: Store, now: number): Player {
   const raw = store.getItem(saveKey);
   if (raw === null) return newSave(store, now);
   const player = decode(raw);
+  const upgraded = settleProjects(player.colony, now);
+  if (upgraded !== player.colony)
+    return write(store, {
+      ...player,
+      colony: upgraded,
+      version: player.version + 1,
+    });
   return { ...player, colony: advance(player.colony, now) };
 }
 function currentSave(store: Store, shown: Player | DamagedSave) {

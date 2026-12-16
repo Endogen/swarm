@@ -2416,3 +2416,31 @@ td .emblem {
 .unlockNotice .icon {
   flex: none;
 }
+.grossRate,
+.rateRequirement {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.grossRate {
+  margin-top: 12px;
+  font-weight: 600;
+}
+.grossRate .art {
+  font-size: 22px;
+}
+.rateRequirement {
+  font-size: 13px;
+  color: var(--mute);
+  margin-top: 3px;
+}
+.rateRequirement svg {
+  width: 16px;
+  height: 16px;
+}
+.rateRequirement[data-met="true"] {
+  color: var(--mint);
+}
+.projectCard:has(.rateRequirement[data-met="false"]) .projectTime span {
+  color: #ffda91;
+}

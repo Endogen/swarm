@@ -12,6 +12,8 @@ import {
 import {
   complete,
   durations,
+  meetsRate,
+  minimumRate,
   earnedTitle,
   isProject,
   progress,
@@ -23,6 +25,7 @@ import {
   type Title,
 } from "../game/projects.ts";
 import type { Colony } from "../game/model.ts";
+import { biomassRate } from "../game/records.ts";
 import { format } from "../game/rank.ts";
 import { Art } from "./common.tsx";
 import type { Controls } from "./Colony.tsx";
@@ -52,7 +55,9 @@ export function ProjectStatus({ c, open }: { c: Colony; open: () => void }) {
       <span>{name}</span>
       <progress aria-label={name} value={progress(c, id)} max={durations[id]} />
       <span>
-        {c.stock.drone ? t("project.funding", { percent }) : t("project.idle")}{" "}
+        {meetsRate(c, id)
+          ? t("project.funding", { percent })
+          : t("project.needs", { rate: format(minimumRate[id]) })}{" "}
         · {remaining(c, id)}
       </span>
       <ChevronRight />
@@ -96,7 +101,7 @@ function Funding({ id, c, act, busy }: Card) {
   return (
     <button
       className={running ? "secondary" : "primary"}
-      disabled={busy}
+      disabled={busy || (!running && !meetsRate(c, id))}
       onClick={() => act({ type: "project", id: running ? null : id })}
       aria-label={t(`project.${action}`, { name: t(`project.${id}`) })}
     >
@@ -104,6 +109,11 @@ function Funding({ id, c, act, busy }: Card) {
       {t(`button.${action}`)}
     </button>
   );
+}
+function fundingStatus(c: Colony, id: Project, active: boolean) {
+  if (!meetsRate(c, id)) return t(active ? "project.waiting" : "project.low");
+  if (active) return t("project.active");
+  return t(progress(c, id) ? "project.paused" : "project.ready");
 }
 function ProjectTime({
   c,
@@ -118,13 +128,7 @@ function ProjectTime({
   return (
     <>
       <div className="projectTime">
-        <span>
-          {active
-            ? t(c.stock.drone ? "project.active" : "project.idle")
-            : progress(c, id)
-              ? t("project.paused")
-              : t("project.ready")}
-        </span>
+        <span>{fundingStatus(c, id, active)}</span>
         <time>{remaining(c, id)}</time>
       </div>
       <progress aria-label={name} value={progress(c, id)} max={durations[id]} />
@@ -166,6 +170,12 @@ function ProjectCard(props: Card) {
           <Award />
           {t(`title.${id}`)}
         </p>
+        {!done && (
+          <div className="rateRequirement" data-met={meetsRate(c, id)}>
+            {meetsRate(c, id) ? <Check /> : <Lock />}
+            {t("project.minimum", { rate: format(minimumRate[id]) })}
+          </div>
+        )}
         {!locked && (
           <div className="projectControls">
             {done ? (
@@ -292,6 +302,10 @@ export function Projects({
             </div>
           )}
           <p>{t("project.body", { percent })}</p>
+          <div className="grossRate">
+            <Art id="meat" />
+            {t("project.gross", { rate: format(biomassRate(c), 2) })}
+          </div>
           <div className="projectGrid">
             {projects.map((id) => (
               <ProjectCard key={id} id={id} {...controls} />

@@ -768,7 +768,7 @@ test("linked devices share server-timed projects and publish only equipped rewar
   assert.equal((await action(start)).status, 400);
   api.close();
   player.colony.harvest = 1e200;
-  player.colony.stock.drone = 1;
+  player.colony.stock.drone = 1e175;
   const db = new DatabaseSync(file);
   db.prepare("UPDATE players SET state=?").run(JSON.stringify(player.colony));
   db.close();
@@ -787,7 +787,7 @@ test("linked devices share server-timed projects and publish only equipped rewar
   const detail = await (
     await api.request("player/" + player.id, second)
   ).json();
-  assert.equal(detail.stock.meat, player.colony.stock.meat + 5400);
+  assert.ok(Math.abs(detail.stock.meat / (5400 * 1e175) - 1) < 1e-14);
   assert.ok(!("projects" in detail));
   const dressed = await (
     await action({ type: "title", id: "orbit" }, 1, second)
@@ -802,7 +802,7 @@ test("linked devices share server-timed projects and publish only equipped rewar
   const board = await (await api.request("board", second)).json();
   assert.equal(board.you.title, "orbit");
   assert.equal(board.you.emblem, true);
-  assert.equal(board.you.rate, 1);
+  assert.equal(board.you.rate, 1e175);
   assert.ok(!("projects" in board.you));
   assert.equal(
     (await action({ type: "emblem", enabled: false }, 3, second)).status,
@@ -817,4 +817,39 @@ test("linked devices share server-timed projects and publish only equipped rewar
     assert.equal(visible.title, "orbit");
     assert.ok(!("emblem" in visible));
   }
+});
+
+test("the ranked project cutover survives restart and preserves previously funded time", async (t) => {
+  let now = Date.now();
+  t.mock.method(Date, "now", () => now);
+  const dir = mkdtempSync(join(tmpdir(), "rates-")),
+    file = join(dir, "test.sqlite");
+  let api = await serve(file);
+  t.after(() => {
+    api.close();
+    rmSync(dir, { recursive: true });
+  });
+  const { player, cookie } = await joinGame(api.request);
+  api.close();
+  const db = new DatabaseSync(file);
+  player.colony.harvest = 1e200;
+  player.colony.stock.drone = 1;
+  player.colony.at -= 900000;
+  player.colony.projects = { active: "hive", elapsed: {} };
+  db.prepare("UPDATE players SET state=?").run(JSON.stringify(player.colony));
+  db.close();
+  api = await serve(file);
+  const read = async () =>
+    (await (await api.request("session", cookie)).json()).colony;
+  assert.equal((await read()).projects.elapsed.hive, 900000);
+  now += 900000;
+  api.close();
+  api = await serve(file);
+  const after = await read();
+  assert.equal(after.projects.elapsed.hive, 900000);
+  assert.equal(after.stock.meat, 35 + 675 + 900);
+  const detail = await (
+    await api.request("player/" + player.id, cookie)
+  ).json();
+  assert.equal(detail.stock.meat, after.stock.meat);
 });
