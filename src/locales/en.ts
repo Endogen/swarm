@@ -45,6 +45,7 @@ export const en = {
   "button.switch": "Switch project",
   "button.resume": "Resume",
   "achievement.unlocked": "Title unlocked · {name}",
+  "achievement.completed": "{project} completed · {name}",
   "achievement.dismiss": "Dismiss achievement",
   "achievement.label": "Achievements",
   "achievement.solo":

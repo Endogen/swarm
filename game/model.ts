@@ -16,6 +16,7 @@ import {
   type Records,
 } from "./records.ts";
 import {
+  withUnlocks,
   durations,
   meetsRate,
   type Project,
@@ -37,6 +38,7 @@ export type Colony = {
   records?: Records;
   projects?: Funding;
   title?: Title;
+  unread?: Title[];
   world?: World;
   emblem?: boolean;
 };
@@ -169,6 +171,10 @@ function fundingDelay(c: Colony, id: Project, span: number, stock: Stock) {
   return Math.min(span, hi);
 }
 
+function contributingBiomass(c: Colony, delay: number, elapsed: number) {
+  const origin = delay ? { ...c, stock: cascade(c, delay / 1000).stock } : c;
+  return cascade(origin, elapsed / 1000).earned;
+}
 // Integrate only the funded part. Gross harvest and worker growth always
 // use the uninterrupted interval, independently of cosmetic progress.
 function credit(
@@ -191,9 +197,8 @@ function credit(
   const prior = progress(c, id),
     remaining = durations[id] - prior;
   const elapsed = Math.min(remaining, span - delay);
-  const origin = delay ? { ...c, stock: cascade(c, delay / 1000).stock } : c;
   const funded =
-    elapsed === span ? earned : cascade(origin, elapsed / 1000).earned;
+    elapsed === span ? earned : contributingBiomass(c, delay, elapsed);
   stock.meat += earned - funded * share;
   return {
     projects: {
@@ -227,7 +232,7 @@ function simulate(c: Colony, now: number, legacy: boolean): Colony {
   const funding = credit(c, now - c.at, stock, earned, legacy);
   const harvest = c.harvest + earned;
   const records = produced(c, stock, rates.territory * dt);
-  return { ...c, ...funding, stock, at: now, harvest, records };
+  return withUnlocks(c, { ...c, ...funding, stock, at: now, harvest, records });
 }
 function lookup(id: string) {
   const item = catalog.find((x) => x.id === id);
@@ -298,17 +303,17 @@ export function buy(c: Colony, id: string, order: Order): Colony {
   if (workers.includes(item))
     records.highest = Math.max(records.highest, item.tier);
   records.peak = Math.max(records.peak, biomassRate({ ...c, stock }));
-  return { ...c, stock, records, log: record(c, id, quantity) };
+  return withUnlocks(c, { ...c, stock, records, log: record(c, id, quantity) });
 }
 export function ascend(c: Colony): Colony {
   if (c.stock.energy < ascensionCost || c.ascensions >= maxAscensions)
     throw new Error("Ascension unavailable");
-  return {
+  return withUnlocks(c, {
     ...c,
     ...start(c.at),
     ascensions: c.ascensions + 1,
     harvest: c.harvest,
     records: nextRun(c),
     log: record(c, "ascend", 1),
-  };
+  });
 }

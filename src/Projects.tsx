@@ -1,4 +1,3 @@
-import { useEffect, useRef, useState } from "react";
 import {
   Award,
   X,
@@ -88,16 +87,14 @@ function Reward({ id, c, act, busy }: Card) {
     </button>
   );
 }
+function fundingAction(c: Colony, id: Project) {
+  if (c.projects?.active === id) return "pause";
+  if (c.projects?.active) return "switch";
+  return progress(c, id) ? "resume" : "start";
+}
 function Funding({ id, c, act, busy }: Card) {
-  const active = c.projects?.active;
-  const running = active === id;
-  const action = running
-    ? "pause"
-    : active
-      ? "switch"
-      : progress(c, id)
-        ? "resume"
-        : "start";
+  const running = c.projects?.active === id;
+  const action = fundingAction(c, id);
   return (
     <button
       className={running ? "secondary" : "primary"}
@@ -317,35 +314,44 @@ export function Projects({
   );
 }
 
-// Compare consecutive views of the same colony. A returning player already
-// owns their earlier rewards and should never get a burst of old notices.
-export function UnlockNotice({ c, open }: { c: Colony; open: () => void }) {
-  const previous = useRef(c);
-  const [reward, set] = useState<Title>();
-  useEffect(() => {
-    const before = previous.current;
-    previous.current = c;
-    const earned = titles.findLast(
-      (id) => earnedTitle(c, id) && !earnedTitle(before, id),
-    );
-    if (earned) set(earned);
-  }, [c]);
-  useEffect(() => {
-    if (!reward) return;
-    const timer = setTimeout(() => set(undefined), 8000);
-    return () => clearTimeout(timer);
-  }, [reward]);
-  if (!reward) return null;
+function notice(id: Title) {
+  const name = t(`title.${id}`);
+  return isProject(id)
+    ? t("achievement.completed", { name, project: t(`project.${id}`) })
+    : t("achievement.unlocked", { name });
+}
+export function UnlockNotice({
+  c,
+  act,
+  busy,
+  open,
+}: Controls & { open: () => void }) {
+  const ids = c.unread;
+  if (!ids?.length) return null;
+  // Send the displayed IDs so a new unlock during the request stays unread.
+  const dismiss = () => act({ type: "dismiss", ids });
   return (
     <div role="status" className="unlockNotice panel">
-      <button onClick={open}>
+      <button
+        disabled={busy}
+        onClick={() => {
+          dismiss();
+          open();
+        }}
+      >
         <Award />
-        {t("achievement.unlocked", { name: t(`title.${reward}`) })}
+        <span>
+          {ids.map((id) => (
+            <span key={id}>{notice(id)}</span>
+          ))}
+        </span>
+        <ChevronRight />
       </button>
       <button
+        disabled={busy}
         className="icon"
         aria-label={t("achievement.dismiss")}
-        onClick={() => set(undefined)}
+        onClick={dismiss}
       >
         <X />
       </button>

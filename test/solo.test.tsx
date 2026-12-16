@@ -567,7 +567,7 @@ it("collects a first title before late-game projects unlock", async () => {
   fireEvent.click(
     await screen.findByRole("button", { name: "Dismiss achievement" }),
   );
-  expect(screen.queryByText(/Title unlocked/)).toBeNull();
+  await waitFor(() => expect(screen.queryByText(/Title unlocked/)).toBeNull());
   press("Projects");
   expect(screen.getByText(/Unlock projects at/)).toBeTruthy();
   expect(
@@ -635,7 +635,7 @@ it("announces newly earned titles and opens the collection", async () => {
     await screen.findByRole("button", { name: "Title unlocked · Pioneer" }),
   );
   expect(screen.getByRole("button", { name: "Equip Pioneer" })).toBeTruthy();
-  expect(screen.queryByText(/Title unlocked/)).toBeNull();
+  await waitFor(() => expect(screen.queryByText(/Title unlocked/)).toBeNull());
   press("Colony projects");
   expect(screen.getByText("Planetary Hive")).toBeTruthy();
 });
@@ -698,4 +698,36 @@ it("shows gross requirements and blocks low rates without blocking Pause", async
   expect(resume.hasAttribute("disabled")).toBe(true);
   press("Start Orbital Swarm");
   await screen.findByRole("button", { name: "Pause Orbital Swarm" });
+});
+it("keeps every offline unlock visible until acknowledged and remembers dismissal after reload", async () => {
+  vi.spyOn(Date, "now").mockReturnValue(1800000);
+  const colony = start(0);
+  colony.harvest = 1e200;
+  colony.stock.drone = 1e150;
+  colony.stock.swarmling = 10;
+  colony.projects = { active: "hive", elapsed: {}, rated: true };
+  localStorage.setItem(
+    saveKey,
+    JSON.stringify({ name: "Vega", id: "a", version: 0, colony }),
+  );
+  const view = render(<App />);
+  await screen.findByText("Vesper Prime");
+  const notice = screen.getByRole("status");
+  expect(notice.textContent).toContain("Pathfinder");
+  expect(notice.textContent).toContain(
+    "Planetary Hive completed · Hive Sovereign",
+  );
+  press("Stats");
+  expect(screen.getByRole("status").textContent).toContain("Hive Sovereign");
+  view.unmount();
+  const again = render(<App />);
+  await screen.findByText("Vesper Prime");
+  press("Dismiss achievement");
+  await waitFor(() => expect(screen.queryByRole("status")).toBeNull());
+  again.unmount();
+  render(<App />);
+  await screen.findByText("Vesper Prime");
+  expect(screen.queryByRole("status")).toBeNull();
+  press("Projects");
+  expect(screen.getByRole("button", { name: "Use Amber Spire" })).toBeTruthy();
 });

@@ -12,7 +12,7 @@ export type Player = {
 export type Session = Player & { rank: number; linked: boolean };
 export const deviceCodeLifetimeMs = 5 * 60_000;
 export type Standing = Pick<Player, "id" | "name"> &
-  Omit<Colony, "log" | "records">;
+  Omit<Colony, "log" | "records" | "unread">;
 export type Stats = {
   harvest: number;
   size: number;

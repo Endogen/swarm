@@ -59,11 +59,42 @@ export function earnedTitle(c: Colony, id: unknown): id is Title {
     milestones[id as keyof typeof milestones](c)
   );
 }
+// Only track new awards. Existing saves start with their earlier collection
+// already seen. Public projections omit records and never build notices.
+export function withUnlocks(before: Colony, next: Colony): Colony {
+  if (!before.records) return next;
+  const fresh = titles.filter(
+    (id) => !earnedTitle(before, id) && earnedTitle(next, id),
+  );
+  if (!fresh.length) return next;
+  return { ...next, unread: [...(before.unread ?? []), ...fresh] };
+}
+function titleList(ids: unknown): ids is Title[] {
+  return (
+    Array.isArray(ids) &&
+    ids.length <= titles.length &&
+    new Set(ids).size === ids.length &&
+    ids.every((id) => titles.includes(id))
+  );
+}
+function dismiss(c: Colony, ids: unknown) {
+  if (
+    !titleList(ids) ||
+    !ids.length ||
+    !ids.every((id) => c.unread?.includes(id))
+  )
+    throw Error("Reward unavailable");
+  return { ...c, unread: c.unread?.filter((id) => !ids.includes(id)) };
+}
+function unlockedEmblem(c: Colony, enabled: unknown): enabled is boolean {
+  return typeof enabled === "boolean" && complete(c, "orbit");
+}
 function unlockedWorld(c: Colony, id: unknown): id is World {
   return isProject(id) && id !== "orbit" && complete(c, id);
 }
 export type ProjectAction =
   | { type: "project"; id: Project | null }
+  | { type: "dismiss"; ids: Title[] }
   | { type: "world"; id: World | null }
   | { type: "title"; id: Title | null }
   | { type: "emblem"; enabled: boolean };
@@ -71,12 +102,12 @@ export type ProjectAction =
 function available(c: Colony, id: unknown): id is Project {
   return isProject(id) && !complete(c, id) && meetsRate(c, id);
 }
-function fund(c: Colony, id: unknown) {
+function fund(c: Colony, id: unknown): Colony {
   if (c.harvest < threshold) throw Error("Project unavailable");
   if (id !== null && !available(c, id)) throw Error("Project unavailable");
   const funding = c.projects ?? { active: null, elapsed: {} };
   if (funding.active === id) throw Error("Project unavailable");
-  return { ...c, projects: { ...funding, active: id, rated: true as const } };
+  return { ...c, projects: { ...funding, active: id, rated: true } };
 }
 
 function selectReward<T>(
@@ -93,10 +124,12 @@ function selectReward<T>(
 // and eligibility always come from the simulation.
 export function command(
   c: Colony,
-  action: { type?: unknown; id?: unknown; enabled?: unknown },
+  action: { ids?: unknown; type?: unknown; id?: unknown; enabled?: unknown },
 ): Colony {
   const { id, enabled } = action;
   switch (action.type) {
+    case "dismiss":
+      return dismiss(c, action.ids);
     case "project":
       return fund(c, id);
     case "world":
@@ -104,8 +137,7 @@ export function command(
     case "title":
       return { ...c, title: selectReward(c, id, earnedTitle) };
     case "emblem":
-      if (typeof enabled === "boolean" && complete(c, "orbit"))
-        return { ...c, emblem: enabled };
+      if (unlockedEmblem(c, enabled)) return { ...c, emblem: enabled };
       break;
     default:
       throw Error("Unknown action");
@@ -122,24 +154,29 @@ function validElapsed([id, n]: [string, unknown]) {
     n <= durations[id]
   );
 }
+function validTimers(p: Funding) {
+  return (
+    (p.rated === undefined || p.rated === true) &&
+    p.elapsed !== null &&
+    typeof p.elapsed === "object" &&
+    !Array.isArray(p.elapsed) &&
+    Object.entries(p.elapsed).every(validElapsed)
+  );
+}
 function validFunding(c: Colony, p: Funding) {
-  if (
-    !p ||
-    c.harvest < threshold ||
-    !p.elapsed ||
-    typeof p.elapsed !== "object" ||
-    Array.isArray(p.elapsed)
-  )
-    return false;
-  if (!Object.entries(p.elapsed).every(validElapsed)) return false;
+  if (!p || c.harvest < threshold || !validTimers(p)) return false;
   return p.active === null || (isProject(p.active) && !complete(c, p.active));
+}
+function validTitles(c: Colony) {
+  return (
+    c.unread === undefined ||
+    (titleList(c.unread) && c.unread.every((id) => earnedTitle(c, id)))
+  );
 }
 export function validRewards(c: Colony) {
   if (c.projects !== undefined && !validFunding(c, c.projects)) return false;
+  if (!validTitles(c)) return false;
   if (c.world !== undefined && !unlockedWorld(c, c.world)) return false;
   if (c.title !== undefined && !earnedTitle(c, c.title)) return false;
-  return (
-    c.emblem === undefined ||
-    (typeof c.emblem === "boolean" && complete(c, "orbit"))
-  );
+  return c.emblem === undefined || unlockedEmblem(c, c.emblem);
 }

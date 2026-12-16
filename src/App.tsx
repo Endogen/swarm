@@ -280,9 +280,7 @@ function Content({
   const { c } = controls;
   return (
     <>
-      {page !== "Achievements" && (
-        <UnlockNotice key={page} c={c} open={() => go("Achievements")} />
-      )}
+      <UnlockNotice {...controls} open={() => go("Achievements")} />
       {page === "Colony" && (
         <>
           <Overview

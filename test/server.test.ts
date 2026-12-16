@@ -793,6 +793,7 @@ test("linked devices share server-timed projects and publish only equipped rewar
     await action({ type: "title", id: "orbit" }, 1, second)
   ).json();
   assert.equal(dressed.colony.projects.active, null);
+  assert.deepEqual(dressed.colony.unread, ["orbit"]);
   assert.equal(
     (await action({ type: "emblem", enabled: true }, 2)).status,
     200,
@@ -816,7 +817,19 @@ test("linked devices share server-timed projects and publish only equipped rewar
   for (const visible of [view.rows[0], view.leader, publicPlayer]) {
     assert.equal(visible.title, "orbit");
     assert.ok(!("emblem" in visible));
+    assert.ok(!("unread" in visible));
   }
+  assert.equal(
+    (await action({ type: "dismiss", ids: ["bogus"] }, 4)).status,
+    400,
+  );
+  assert.equal(
+    (await action({ type: "dismiss", ids: ["orbit"] }, 4, second)).status,
+    200,
+  );
+  const original = await (await api.request("session", cookie)).json();
+  assert.deepEqual(original.colony.unread, []);
+  assert.equal(original.colony.title, "orbit");
 });
 
 test("the ranked project cutover survives restart and preserves previously funded time", async (t) => {

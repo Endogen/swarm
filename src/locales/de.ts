@@ -46,6 +46,7 @@ export const de: Record<Key, string> = {
   "button.switch": "Projekt wechseln",
   "button.resume": "Fortsetzen",
   "achievement.unlocked": "Titel freigeschaltet · {name}",
+  "achievement.completed": "{project} abgeschlossen · {name}",
   "achievement.dismiss": "Erfolg ausblenden",
   "achievement.label": "Erfolge",
   "achievement.solo":

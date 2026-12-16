@@ -237,3 +237,43 @@ test("an offline chain starts paying at the rate crossing and stops at completio
     advance({ ...active, projects: undefined }, 5000000).harvest,
   );
 });
+test("acknowledging a visible title preserves later awards, including across ascension and backups", () => {
+  const c = mature();
+  c.stock.swarmling = 10;
+  const finished = advance(command(c, hive), durations.hive);
+  assert.deepEqual(finished.unread, ["pioneer", "explorer", "hive"]);
+  finished.stock.energy = 1000;
+  const newRun = ascend(finished);
+  const seen = command(newRun, {
+    type: "dismiss",
+    ids: ["pioneer", "explorer", "hive"],
+  });
+  assert.deepEqual(seen.unread, ["reborn"]);
+  const raw = exportSave(
+    { id: "a", name: "Vega", version: 0, colony: seen },
+    newRun.at,
+  );
+  assert.deepEqual(parseBackup(raw).colony.unread, ["reborn"]);
+  for (const invalid of [["reborn", "reborn"], ["invalid"], [1], "reborn"]) {
+    const save = JSON.parse(raw);
+    save.colony.unread = invalid;
+    assert.throws(() => parseBackup(JSON.stringify(save)));
+  }
+});
+test("unread notifications must refer to actual earned titles and valid funding rules", () => {
+  const c = mature();
+  for (const ids of [[], ["galactic"], ["pioneer", "pioneer"], "pioneer"])
+    assert.throws(() => command(c, { type: "dismiss", ids }));
+  const raw = exportSave(
+    { id: "a", name: "Nova", version: 0, colony: command(c, hive) },
+    0,
+  );
+  for (const change of [
+    { unread: ["galactic"] },
+    { projects: { active: "hive", elapsed: {}, rated: "yes" } },
+  ]) {
+    const backup = JSON.parse(raw);
+    Object.assign(backup.colony, change);
+    assert.throws(() => parseBackup(JSON.stringify(backup)));
+  }
+});

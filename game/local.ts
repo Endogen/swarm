@@ -78,10 +78,15 @@ function validColony(c: Colony) {
     level(c.ascensions) &&
     total(c.harvest) &&
     (c.records === undefined || validRecords(c.records, c.at)) &&
-    validRewards(c) &&
     validStock(c.stock) &&
     validLog(c.log, c.at)
   );
+}
+function readColony(c: Colony) {
+  if (!validColony(c)) throw Error("corrupt");
+  const restored = restoreRecords(c);
+  if (!validRewards(restored)) throw Error("corrupt");
+  return restored;
 }
 // Keep accumulated resources when a backup or a corrected local clock
 // puts the save ahead of this device. Move the log by the same interval.
@@ -114,8 +119,8 @@ export function exportSave(player: Player, now: number) {
 }
 export function parseBackup(raw: string): Backup {
   const { format, name, colony } = JSON.parse(raw);
-  if (format !== saveKey || !validColony(colony)) throw Error("corrupt");
-  return { name: validName(name), colony: restoreRecords(colony) };
+  if (format !== saveKey) throw Error("corrupt");
+  return { name: validName(name), colony: readColony(colony) };
 }
 export class DamagedSave extends Error {
   raw: string;
@@ -130,10 +135,9 @@ function decode(raw: string): Player {
     if (
       typeof p.id === "string" &&
       count(p.version) &&
-      validName(p.name) === p.name &&
-      validColony(p.colony)
+      validName(p.name) === p.name
     )
-      return { ...p, colony: restoreRecords(p.colony) };
+      return { ...p, colony: readColony(p.colony) };
   } catch {
     // Invalid JSON or a missing field. Preserve the original value.
   }

@@ -493,3 +493,22 @@ test("the project upgrade honors time before first load only once", () => {
   assert.equal(restored.colony.projects?.active, null);
   assert.equal(restored.colony.projects?.elapsed.hive, 1800000);
 });
+test("older runs use separate cost ladders when recovering territory", () => {
+  const c = start(1000);
+  c.stock.incubation = 1;
+  delete c.records;
+  c.log = [
+    "ascend",
+    "incubation",
+    "incubation",
+    "ascend",
+    "incubation",
+    "incubation",
+    "nexus",
+  ].map((id) => ({ time: 500, id, quantity: 1 }));
+  const raw = exportSave(
+    { id: "a", name: "Vega", version: 0, colony: c },
+    1000,
+  );
+  assert.equal(parseBackup(raw).colony.records?.territory, 111);
+});
