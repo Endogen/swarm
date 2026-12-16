@@ -1124,3 +1124,82 @@ it("serializes first registration across tabs through a browser lock", async () 
   await screen.findByText("Vesper Prime");
   expect(lock).toHaveBeenCalledOnce();
 });
+
+it("shows nearby rivals, the next higher score and yesterday's movement", async () => {
+  const row = (
+    id: string,
+    name: string,
+    rank: number,
+    harvest: number,
+    change: number,
+  ) => ({ ...stats(me), id, name, rank, harvest, change });
+  const you = row("a", "Orion", 68, 100, 3),
+    next = row("b", "Vega", 67, 140, -2),
+    leader = row("c", "Lyra", 1, 5000, 0);
+  vi.stubGlobal("fetch", async () =>
+    Response.json({
+      metric: "harvest",
+      rows: [leader],
+      leader,
+      next,
+      nearby: [next, you],
+      you,
+      total: 90,
+    }),
+  );
+  render(<Board id="a" />);
+  await screen.findByText("#68");
+  expect(
+    screen.getByText("Gap to next rank").parentElement?.textContent,
+  ).toContain("40");
+  expect(screen.getByText("24h change").parentElement?.textContent).toContain(
+    "+3",
+  );
+  press("Around me");
+  expect(screen.queryByText("Lyra")).toBeNull();
+  expect(screen.getByText("Vega")).toBeTruthy();
+  expect(screen.getByText("−2")).toBeTruthy();
+  press("Leaders");
+  expect(screen.getByText("Lyra")).toBeTruthy();
+});
+it("explains how to join an empty leaderboard", async () => {
+  vi.stubGlobal("fetch", async () =>
+    Response.json({ metric: "harvest", rows: [], total: 0 }),
+  );
+  render(<Board id="a" />);
+  await screen.findByText(/Hatch your first drone/);
+  expect(screen.queryByText(/No players match/)).toBeNull();
+});
+it("shows personal records and recognizes crossing the previous lifetime limit", async () => {
+  const fetch = openDevices();
+  await screen.findByText("Vesper Prime");
+  const colony = start(0);
+  colony.harvest = 1e205;
+  colony.records = {
+    started: 0,
+    runStart: 1000,
+    fastest: 62000,
+    peak: 420,
+    hatched: 900,
+    highest: 2,
+    territory: 500,
+  };
+  fetch.mockResolvedValueOnce(
+    Response.json({ id: "a", name: "Orion", version: 1, colony }),
+  );
+  await act(async () => {
+    fireEvent(document, new Event("visibilitychange"));
+  });
+  press("Stats");
+  await screen.findByText("Personal statistics");
+  for (const value of [
+    "420/s",
+    "1m 2s",
+    "900",
+    "500",
+    "Tier 2 · Queen",
+    "Colony age",
+    "1e200 milestone",
+  ])
+    expect(screen.getByText(value)).toBeTruthy();
+});

@@ -6,6 +6,7 @@ import { IconHexagons } from "@tabler/icons-react";
 import {
   ChevronDown,
   Settings2,
+  ChartNoAxesCombined,
   Trash2,
   Dna,
   Trophy,
@@ -28,6 +29,7 @@ import { Overview, Workshop, Resources, type Controls } from "./Colony.tsx";
 import { ascensionCost } from "../game/model.ts";
 import type { Standing, Action, Player } from "../game/protocol.ts";
 import { size, format } from "../game/rank.ts";
+import { Statistics } from "./Statistics.tsx";
 import { Board } from "./Board.tsx";
 import { Art, Modal } from "./common.tsx";
 import { t, language, languages, setLanguage, type Lang } from "./i18n.ts";
@@ -61,7 +63,12 @@ function useSetting(key: string, fallback: boolean) {
     },
   ] as const;
 }
-const tabs = { Colony: IconHexagons, Evolution: Dna, Leaderboard: Trophy };
+const tabs = {
+  Colony: IconHexagons,
+  Evolution: Dna,
+  Stats: ChartNoAxesCombined,
+  Leaderboard: Trophy,
+};
 type Page = keyof typeof tabs;
 const pages = (Object.keys(tabs) as Page[]).filter(
   (page) => !solo || page !== "Leaderboard",
@@ -268,6 +275,7 @@ function Content({
         </>
       )}
       {page === "Evolution" && <Evolution key={c.ascensions} {...controls} />}
+      {page === "Stats" && <Statistics c={c} player={me.name} />}
       {!solo && page === "Leaderboard" && <Board id={me.id} />}
     </>
   );

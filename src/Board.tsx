@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   ArrowDown,
+  TrendingUp,
+  Medal,
   ArrowUpRight,
   ChartNoAxesColumn,
   Search,
@@ -9,6 +11,7 @@ import {
   GitCompareArrows,
 } from "lucide-react";
 import { catalog, resources } from "../game/catalog.ts";
+import { limit } from "../game/model.ts";
 import { brief, format, metrics, type Metric } from "../game/rank.ts";
 import type { BoardPage, BoardRow, Standing, Stats } from "../game/protocol.ts";
 import { Art, Modal } from "./common.tsx";
@@ -126,8 +129,27 @@ function Measure({ value, other }: { value: number; other: number }) {
     </b>
   );
 }
+function Movement({ change }: { change?: number }) {
+  if (change === undefined) return <>–</>;
+  if (change === 0) return <>0</>;
+  return (
+    <span className={change > 0 ? "gain" : "loss"}>
+      {change > 0 ? "+" : "−"}
+      {format(Math.abs(change))}
+    </span>
+  );
+}
+function gap(page: BoardPage | undefined, key: Metric) {
+  if (!page?.you) return "–";
+  const target = page.next ?? page.leader;
+  if (!target) return "–";
+  const difference = target[key] - page.you[key];
+  return difference > 0 && difference < 0.01
+    ? "<" + format(0.01, 2)
+    : brief(difference);
+}
 function BoardStats({ page, sort }: { page?: BoardPage; sort: Metric }) {
-  const { you, leader, total } = page ?? {};
+  const { you, total } = page ?? {};
   return (
     <div className="panel stats">
       <div>
@@ -142,8 +164,15 @@ function BoardStats({ page, sort }: { page?: BoardPage; sort: Metric }) {
       </div>
       <div>
         <ChartNoAxesColumn />
-        {t("board.gap")}
-        <strong>{you && leader ? brief(leader[sort] - you[sort]) : "–"}</strong>
+        <span>{t(page?.next ? "board.next" : "board.gap")}</span>
+        <strong>{gap(page, sort)}</strong>
+      </div>
+      <div title={t("board.history")}>
+        <TrendingUp />
+        <span>{t("board.change")}</span>
+        <strong>
+          <Movement change={you?.change} />
+        </strong>
       </div>
     </div>
   );
@@ -168,6 +197,7 @@ function BoardNotice({
   if (failed) return <p role="alert">{t("error.connection")}</p>;
   if (!page) return <p>{t("board.loading")}</p>;
   const { total, you } = page;
+  if (!total) return null;
   return (
     <>
       {!page.rows.length && <p>{t("board.noMatch")}</p>}
@@ -193,6 +223,7 @@ function useBoardPage(sort: Metric, search: string) {
 export function Board({ id }: { id: string }) {
   const [sort, set] = useState<Metric>("harvest");
   const [search, find] = useState("");
+  const [near, showNear] = useState(false);
   const [target, select] = useState("");
   const result = useBoardPage(sort, search);
   const page = result?.data;
@@ -200,7 +231,7 @@ export function Board({ id }: { id: string }) {
     return <p role="alert">{t("error.session")}</p>;
 
   const columns = [sort, ...keys.filter((k) => k !== sort)];
-  const matches = visibleRows(page, search);
+  const matches = near ? (page?.nearby ?? []) : visibleRows(page, search);
   return (
     <section className="board">
       <div className="title">
@@ -209,15 +240,40 @@ export function Board({ id }: { id: string }) {
       </div>
       <p>{t("board.intro")}</p>
       <BoardStats {...{ page, sort }} />
+      {page && !page.you && <p className="joinBoard">{t("board.join")}</p>}
       <div className="panel">
         <div className="tools">
+          <div className="boardViews">
+            <button
+              aria-pressed={!near}
+              onClick={() => {
+                showNear(false);
+                find("");
+              }}
+            >
+              {t("board.leaders")}
+            </button>
+            <button
+              aria-pressed={near}
+              disabled={!page?.you}
+              onClick={() => {
+                showNear(true);
+                find("");
+              }}
+            >
+              {t("board.near")}
+            </button>
+          </div>
           <label>
             <Search />
             <input
               placeholder={t("board.search")}
               aria-label={t("board.search")}
               value={search}
-              onChange={(e) => find(e.target.value)}
+              onChange={(e) => {
+                showNear(false);
+                find(e.target.value);
+              }}
             />
           </label>
           <select
@@ -253,6 +309,7 @@ export function Board({ id }: { id: string }) {
         </div>
         <BoardNotice page={page} failed={!!result && !page} id={id} />
       </div>
+      <p className="historyNote">{t("board.history")}</p>
       {target && (
         <Comparison id={id} target={target} close={() => select("")} />
       )}
@@ -281,7 +338,16 @@ function Rows({
           className={p.id === id ? "mine" : ""}
           onClick={() => p.id !== id && select(p.id)}
         >
-          <td>{p.rank}</td>
+          <td>
+            <span className="place">
+              {p.rank}
+              {p.change !== undefined && (
+                <small>
+                  <Movement change={p.change} />
+                </small>
+              )}
+            </span>
+          </td>
           <td>
             {p.id === id ? (
               <b className="who">
@@ -296,10 +362,25 @@ function Rows({
           {columns.map((k) => (
             <td key={k} className={sort === k ? "win" : ""}>
               {brief(p[k])}
+              <Milestone row={p} metric={k} />
             </td>
           ))}
         </tr>
       ))}
     </tbody>
   );
+}
+
+function Milestone({ row, metric }: { row: BoardRow; metric: Metric }) {
+  const label =
+    metric === "harvest" && row.harvest >= limit
+      ? "records.milestone"
+      : metric === "ascensions" && row.ascensions === 100
+        ? "board.max"
+        : undefined;
+  return label ? (
+    <span className="medal" title={t(label)}>
+      <Medal aria-label={t(label)} />
+    </span>
+  ) : null;
 }

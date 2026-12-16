@@ -462,3 +462,13 @@ it("keeps live production through a clock correction and reload", async () => {
   await screen.findByText("Vesper Prime");
   expect(balance()).toBe("3,625");
 });
+it("tracks solo statistics without a network or a ranked board", async () => {
+  render(<App />);
+  await screen.findByText("Vesper Prime");
+  press("Hatch 1 Drone");
+  await screen.findByText("Hatched 1 drone");
+  press("Stats");
+  await screen.findByText("Tier 1 · Drone");
+  expect(screen.getByText("1/s")).toBeTruthy();
+  expect(screen.queryByText("Leaderboard")).toBeNull();
+});
