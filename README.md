@@ -8,7 +8,7 @@
 
 Open **Stats** in either edition to see lifetime biomass, peak biomass per second, fastest ascension, total units hatched, highest worker tier, colony age and lifetime territory earned. Records survive ascension. Hatch totals include automatic production, and ascension times include time away. In ranked play, only devices signed into your colony can see its personal records.
 
-Older saves use the remaining activity log and current stock to estimate past records. The Stats page flags incomplete history. If the start of your current run is missing, the game starts timing your next run when you ascend.
+For older saves, the game replays a complete activity log to recover milestones when the replay matches the saved stock. Otherwise it counts what the remaining history and stock can prove, including workers spent on higher tiers. Stats flags incomplete history. If the start of your current run is missing, the game starts timing your next run when you ascend.
 
 ## Single player
 
@@ -24,7 +24,7 @@ Use the same browser profile and URL to resume. **Clearing site data deletes you
 
 The colony earns production for the time since export. Browser preferences stay on each device. The two copies progress independently.
 
-If a backup is ahead of this device’s clock, the preview warns you. **Replace save** keeps the saved resources, shifts activity times by the clock difference and resumes production immediately. If your local clock moves backward, use **Adjust time** to resume or wait for the clock to catch up.
+If a backup is ahead of this device’s clock, the preview warns you. **Replace save** keeps the saved resources, shifts activity times by the clock difference and resumes production immediately. If your local clock moves backward while you play, the game saves the latest production it displayed. You can reload before choosing **Adjust time** or wait for the clock to catch up. If the browser cannot store that progress, keep the tab open and export a backup before reloading.
 
 If a local save cannot be read, **Recover your colony** lets you download the original data before you import a valid backup or confirm a reset. Canceling leaves the original data in place. Recovery checks for changes from other tabs before replacing anything.
 
@@ -65,7 +65,7 @@ The game is available in English and German. It follows the browser's preferred 
 
 Hatch your first drone to join the leaderboard. A new browser profile creates a guest colony on its first visit. Opening the game to link a device leaves that guest out of the standings. The server stores your save and identifies your browser with a one-year HTTP-only cookie. On HTTPS or localhost, browsers with Web Locks coordinate simultaneous first visits across tabs. On browsers without Web Locks, open the game in one tab first.
 
-Server rank uses lifetime harvested biomass, including production while away. Spending and ascension keep that total intact. You can also rank by swarm size, biomass per second, territory, energy or ascensions. Equal scores share a place. For example, two players tied for first leave third place for the next player.
+Server rank uses lifetime harvested biomass, including production while away. Spending and ascension keep that total intact. You can also rank by swarm size, biomass per second, territory, energy or ascensions. Equal scores share a place. Rankings, gaps and daily comparisons use 12 significant digits to keep tiny rounding differences from breaking ties. Whole swarm counts within the safe integer range and ascension counts stay exact. This rounding only applies to the leaderboard. For example, two players tied for first leave third place for the next player.
 
 - **Leaders** shows the top 50 players plus your own row. Search keeps the original ranks. Select another player to compare stock, units, buildings and upgrades. Activity logs stay private.
 - **Around me** shows up to two players on either side. The gap shows how much you need to tie the next higher score for the selected metric.
@@ -106,7 +106,8 @@ The static output goes to `dist-solo` with the project base path `/swarm/`. Serv
 - Back up the data directory with the service stopped, or use SQLite's online backup facility. Avoid removing the Docker volume when upgrading.
 - Game actions use a revision check. The server computes production and costs from elapsed server time and rejects stale or unaffordable actions. Clients cannot post a score. Guest players can create multiple colonies, up to 30 new colonies per IP per hour.
 - Sign-in accepts up to 10 attempts per IP per minute. The server stores hashes of the codes and device tokens in SQLite. Each database creates a persistent cookie namespace so independent servers on the same hostname can coexist across ports. On upgrade, the server recognizes valid original and linked cookies and issues scoped replacements automatically. A database copy keeps the same namespace. A linked session expires after one year or on sign-out.
-- The server keeps public colony data in memory and recomputes standings at most every two seconds. Above 2,000 ranked colonies, the server updates in batches between requests. SQLite keeps up to 25 hourly snapshots of player IDs and the six public scores for rank comparisons.
+- The server keeps public colony data in memory and recomputes standings at most every two seconds. It remembers worker tiers that reached capacity, invalidates the calculation on each save and yields to other requests during long refreshes. SQLite keeps up to 25 hourly snapshots of player IDs and the six public scores for rank comparisons.
+- Ranked servers store a common start time for uncapped offline growth. For a direct upgrade from the capped game, that time is the first launch of the updated server. For servers that ran the first uncapped release, the exact date was never stored. The server uses the start of the earliest retained leaderboard hour, falling back to the current launch if no history remains. This can change projected scores on untouched legacy saves. Already saved uncapped totals are retained.
 - Spendable and lifetime biomass can grow past the former 1e200 limit. A medal marks that milestone. Previously discarded production cannot be recovered. Units and other resources still cap at 1e200. Structures, upgrades and ascensions cap at 100 levels. Floating-point rounding can hide small changes at very large values.
 
 ## Scope and credits
