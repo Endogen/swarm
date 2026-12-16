@@ -16,19 +16,51 @@ import type { Key } from "./locales/en.ts";
 type Operation = "code" | "signin" | "signout" | "revoke";
 type Panel = "create" | "enter" | "confirm" | "revoked";
 
-function useDevices(playerId: string) {
+type IssuedCode = { code: string; id: number };
+
+function useCode() {
+  const [issued, setIssued] = useState<IssuedCode>();
+  const [inactive, setInactive] = useState(false);
+  useEffect(() => {
+    if (!issued) return;
+    let live = true;
+    async function check() {
+      if (document.hidden) return;
+      try {
+        const current = await request("devices/status");
+        if (live && current.id !== issued?.id) {
+          setInactive(true);
+          setIssued(undefined);
+        }
+      } catch {
+        // A dropped request says nothing about validity. Retry on the next poll.
+      }
+    }
+    const timer = setTimeout(() => setIssued(undefined), deviceCodeLifetimeMs);
+    const poll = setInterval(check, 5000);
+    document.addEventListener("visibilitychange", check);
+    return () => {
+      live = false;
+      clearTimeout(timer);
+      clearInterval(poll);
+      document.removeEventListener("visibilitychange", check);
+    };
+  }, [issued]);
+  function setCode(value?: IssuedCode) {
+    setInactive(false);
+    setIssued(value);
+  }
+  return { code: issued?.code, inactive, setCode };
+}
+
+function useDevices(playerId: string | null) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<Key>();
   const [panel, setPanel] = useState<Panel>();
-  const [code, setCode] = useState("");
-  useEffect(() => {
-    if (!code) return;
-    const timeout = setTimeout(() => setCode(""), deviceCodeLifetimeMs);
-    return () => clearTimeout(timeout);
-  }, [code]);
+  const { code, inactive, setCode } = useCode();
   function show(next?: Panel) {
     setError(undefined);
-    setCode("");
+    setCode();
     setPanel(next);
   }
   async function run(operation: Operation, input?: string) {
@@ -41,7 +73,7 @@ function useDevices(playerId: string) {
         code: input,
       });
       if (operation === "code") {
-        setCode(result.code);
+        setCode(result);
       } else if (operation === "revoke") {
         show("revoked");
       } else {
@@ -54,7 +86,16 @@ function useDevices(playerId: string) {
       setPending(false);
     }
   }
-  return { pending, error, panel, show, code, run };
+  return {
+    pending,
+    error,
+    panel,
+    show,
+    code,
+    inactive,
+    fresh: playerId === null,
+    run,
+  };
 }
 
 type Props = { playerId: string; linked: boolean; busy: boolean };
@@ -72,7 +113,9 @@ function CodeField({ devices }: { devices: DeviceState }) {
       ? "device.creating"
       : error
         ? "device.unavailable"
-        : "device.expired";
+        : devices.inactive
+          ? "device.inactive"
+          : "device.expired";
     return (
       <output id="device-code" aria-describedby="device-hint">
         {code ? <code>{code}</code> : t(status)}
@@ -143,7 +186,13 @@ function CodeDialog({
         )}
         <p className="deviceNote">
           <ShieldCheck aria-hidden="true" />
-          {t(creating ? "device.secret" : "device.keep")}
+          {t(
+            creating
+              ? "device.secret"
+              : devices.fresh
+                ? "device.fresh"
+                : "device.keep",
+          )}
         </p>
         <div className="deviceButtons">
           {creating ? (
@@ -254,5 +303,20 @@ export function DeviceAccess({ playerId, linked, busy }: Props) {
         error && <p role="alert">{t(error)}</p>
       )}
     </div>
+  );
+}
+
+export function StartupSignIn() {
+  const devices = useDevices(null);
+  return (
+    <>
+      <button className="primary" onClick={() => devices.show("enter")}>
+        <LogIn />
+        {t("device.enter")}
+      </button>
+      {devices.panel === "enter" && (
+        <CodeDialog devices={devices} disabled={devices.pending} />
+      )}
+    </>
   );
 }

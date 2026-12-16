@@ -144,6 +144,15 @@ export const de: Record<Key, string> = {
   "device.replace": "Neuer Code",
   "device.creating": "Erstelle Code…",
   "device.unavailable": "Kein Code",
+  "device.inactive": "Code nicht mehr gültig",
+  "device.fresh":
+    "Melde dich auf diesem Gerät bei deiner bestehenden Ranglistenkolonie an.",
+  "device.existing":
+    "Schon eine Kolonie? Erstelle auf dem anderen Gerät in den Einstellungen einen Code.",
+  "device.retry": "Registrierung erneut versuchen",
+  "settings.conflict":
+    "Dein Name wurde auf einem anderen Gerät oder Tab zu {name} geändert.",
+  "settings.current": "Aktuellen Namen übernehmen",
   "device.expired": "Code abgelaufen",
   "device.done": "Fertig",
   "device.enter": "Code eingeben",

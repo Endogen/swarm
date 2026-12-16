@@ -1821,3 +1821,34 @@ dialog:has(> section > .deviceSignIn) h2 {
   border-color: #556b83;
   color: var(--text);
 }
+
+.startup {
+  display: grid;
+  place-items: center;
+  min-height: 100dvh;
+  padding: 16px;
+}
+.startup > section {
+  width: min(100%, 460px);
+  min-width: 0;
+  padding: clamp(16px, 5vw, 28px);
+}
+.startup h1 {
+  font-size: 24px;
+  margin: 18px 0 12px;
+}
+.startup p {
+  line-height: 1.5;
+}
+.startup > section > p {
+  color: var(--mute);
+}
+.startup .retry {
+  width: 100%;
+  margin-top: 12px;
+  min-height: 42px;
+}
+.rename [role="alert"] button {
+  text-decoration: underline;
+  color: inherit;
+}

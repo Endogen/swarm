@@ -55,7 +55,7 @@ export function useSession(showBoard: boolean) {
       pending.current = false;
     }
   }
-  usePolling(showBoard, expired, refresh);
+  usePolling(showBoard, expired || problem === "error.signup", refresh);
   const player = expired ? undefined : snapshot?.player;
   const { send, busy, error, clear } = useOrders(player, accept, (key) =>
     key === "error.session" ? report(key) : void refresh(),
@@ -77,12 +77,12 @@ export function useSession(showBoard: boolean) {
 
 function usePolling(
   showBoard: boolean,
-  expired: boolean,
+  paused: boolean,
   refresh: () => Promise<void>,
 ) {
   const [, tick] = useState(0);
   useEffect(() => {
-    if (expired) return;
+    if (paused) return;
     void refresh();
 
     const update = setInterval(() => {
@@ -98,7 +98,7 @@ function usePolling(
       clearInterval(update);
       document.removeEventListener("visibilitychange", wake);
     };
-  }, [showBoard, expired]);
+  }, [showBoard, paused]);
 }
 function useOrders(
   player: Player | undefined,

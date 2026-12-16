@@ -142,6 +142,13 @@ export const en = {
   "device.replace": "New code",
   "device.creating": "Creating…",
   "device.unavailable": "No code",
+  "device.inactive": "Code no longer active",
+  "device.fresh": "Sign in to your existing ranked colony on this device.",
+  "device.existing":
+    "Already have a colony? Create a code in Settings on your other device.",
+  "device.retry": "Retry registration",
+  "settings.conflict": "Your name changed to {name} on another device or tab.",
+  "settings.current": "Use current name",
   "device.expired": "Code expired",
   "device.done": "Done",
   "device.enter": "Enter code",

@@ -983,3 +983,84 @@ it("disables device requests while waiting and hides the code after five minutes
   press("Done");
   expect(screen.queryByText("Code expired")).toBeNull();
 });
+
+it("offers code entry without registration when a network hits the signup limit", async () => {
+  const reload = vi.fn();
+  vi.stubGlobal("location", { reload });
+  vi.stubGlobal("matchMedia", () => ({ matches: true }));
+  const fetch = vi.fn(async (path: string) =>
+    path === "/api/session"
+      ? Response.json({ error: "limited" }, { status: 429 })
+      : Response.json({}),
+  );
+  vi.stubGlobal("fetch", fetch);
+  render(<App />);
+  await screen.findByText(/Too many new colonies/);
+  press("Enter code");
+  expect(screen.queryByText(/return to this colony/)).toBeNull();
+  fireEvent.change(screen.getByLabelText("One-time code"), {
+    target: { value: "1234-5678-90AB" },
+  });
+  press("Sign in");
+  await waitFor(() => expect(reload).toHaveBeenCalledOnce());
+  expect(fetch).toHaveBeenLastCalledWith(
+    "/api/devices/signin",
+    expect.objectContaining({
+      body: JSON.stringify({ playerId: null, code: "1234-5678-90AB" }),
+    }),
+  );
+});
+
+it.each([{}, { id: 2 }])(
+  "clears a used or replaced code on refresh %j",
+  async (status) => {
+    const fetch = openDevices();
+    await screen.findByText("Vesper Prime");
+    press("Settings");
+    fetch.mockResolvedValueOnce(
+      Response.json({ code: "1111-2222-3333", id: 1 }),
+    );
+    press("Create code");
+    await screen.findByText("1111-2222-3333");
+    fetch.mockImplementation(async (path: string) =>
+      Response.json(
+        path === "/api/devices/status"
+          ? status
+          : { id: "a", name: "Orion", colony: start(0), version: 0 },
+      ),
+    );
+    await act(async () => {
+      fireEvent(document, new Event("visibilitychange"));
+    });
+    expect(screen.queryByText("1111-2222-3333")).toBeNull();
+    expect(screen.getByText("Code no longer active")).toBeTruthy();
+  },
+);
+
+it("follows remote names, preserves drafts on purchases and flags competing edits", async () => {
+  const fetch = openDevices();
+  await screen.findByText("Vesper Prime");
+  press("Settings");
+  const field = () => screen.getByLabelText("Player name") as HTMLInputElement;
+  async function change(name: string, version: number) {
+    fetch.mockResolvedValueOnce(
+      Response.json({ id: "a", name, colony: start(0), version }),
+    );
+    await act(async () => {
+      fireEvent(document, new Event("visibilitychange"));
+    });
+  }
+  await change("Vega", 1);
+  expect(field().value).toBe("Vega");
+  fireEvent.change(field(), { target: { value: "Draft" } });
+  await change("Vega", 2);
+  expect(field().value).toBe("Draft");
+  await change("Lyra", 3);
+  expect(field().value).toBe("Draft");
+  expect(screen.getByRole("alert").textContent).toContain("Lyra");
+  expect(
+    screen.getByRole("button", { name: "Save name" }).hasAttribute("disabled"),
+  ).toBe(true);
+  press("Use current name");
+  expect(field().value).toBe("Lyra");
+});

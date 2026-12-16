@@ -20,7 +20,7 @@ import "@fontsource-variable/inter";
 import "@fontsource-variable/space-grotesk";
 import { solo } from "./edition.ts";
 import { useSolo } from "./solo.ts";
-import { DeviceAccess } from "./DeviceAccess.tsx";
+import { DeviceAccess, StartupSignIn } from "./DeviceAccess.tsx";
 import { SaveTransfer } from "./SaveTransfer.tsx";
 import { useSession } from "./session.ts";
 import { useGuide, type Guide } from "./guide.ts";
@@ -317,6 +317,69 @@ function ResetSave({
     </div>
   );
 }
+function Rename({
+  player,
+  controls,
+  error,
+}: {
+  player: Player;
+  controls: Controls;
+  error: string;
+}) {
+  const [draft, setDraft] = useState<{ base: string; value: string }>();
+  const conflict =
+    !!draft && draft.base !== player.name && draft.value !== player.name;
+  return (
+    <form
+      className="rename"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (conflict) return;
+        void controls.act({
+          type: "rename",
+          name: String(new FormData(e.currentTarget).get("name")),
+        });
+      }}
+    >
+      <label htmlFor="player-name">{t("settings.name")}</label>
+      <div>
+        <input
+          id="player-name"
+          name="name"
+          required
+          minLength={2}
+          maxLength={20}
+          value={draft?.value ?? player.name}
+          onChange={(event) => {
+            const value = event.target.value;
+            setDraft(
+              value === player.name
+                ? undefined
+                : { base: draft?.base ?? player.name, value },
+            );
+          }}
+        />
+        <button
+          type="submit"
+          className="primary"
+          disabled={controls.busy || conflict}
+        >
+          {t("settings.save")}
+        </button>
+      </div>
+      {conflict && (
+        <p role="alert">
+          {t("settings.conflict", { name: player.name })}{" "}
+          <button type="button" onClick={() => setDraft(undefined)}>
+            {t("settings.current")}
+          </button>
+        </p>
+      )}
+      {error && <p role="alert">{error}</p>}
+      <p>{t(privacyLabel)}</p>
+    </form>
+  );
+}
 function ProfileSettings({
   game,
   player,
@@ -330,34 +393,12 @@ function ProfileSettings({
 }) {
   return (
     <>
-      <form
+      <Rename
         key={player.id}
-        className="rename"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void controls.act({
-            type: "rename",
-            name: String(new FormData(e.currentTarget).get("name")),
-          });
-        }}
-      >
-        <label htmlFor="player-name">{t("settings.name")}</label>
-        <div>
-          <input
-            id="player-name"
-            name="name"
-            required
-            minLength={2}
-            maxLength={20}
-            defaultValue={player.name}
-          />
-          <button type="submit" className="primary" disabled={controls.busy}>
-            {t("settings.save")}
-          </button>
-        </div>
-        {game.error && <p role="alert">{game.error}</p>}
-        <p>{t(privacyLabel)}</p>
-      </form>
+        player={player}
+        controls={controls}
+        error={game.error}
+      />
       {!solo && "linked" in game && (
         <DeviceAccess
           key={player.id}
@@ -410,6 +451,21 @@ export function App() {
     clear();
   }
   const act = createAction(send, close, audio);
+  if (!solo && problem === "error.signup")
+    return (
+      <main className="startup">
+        <section className="panel">
+          <SwarmMark />
+          <h1>{t("device.title")}</h1>
+          <p>{t(problem)}</p>
+          <p>{t("device.existing")}</p>
+          <StartupSignIn />
+          <button className="retry" onClick={() => location.reload()}>
+            {t("device.retry")}
+          </button>
+        </section>
+      </main>
+    );
   if (!player || !c)
     return (
       <div className="loading">
