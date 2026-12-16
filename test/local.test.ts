@@ -329,3 +329,34 @@ test("solo transfers preserve huge biomass and validate personal records", () =>
   delete old.colony.records;
   assert.equal(parseBackup(JSON.stringify(old)).colony.records?.partial, true);
 });
+
+test("older backups rebuild only known records, including a run started at time zero", () => {
+  const p = openSave(store(), 0);
+  assert.equal(p.colony.records?.peak, 0);
+  assert.equal(p.colony.records?.highest, 0);
+  const file = JSON.parse(exportSave(p, 5000));
+  const c = file.colony;
+  delete c.records;
+  c.ascensions = 2;
+  Object.assign(c.stock, { metabolism: 1, drone: 7, queen: 1, swarmling: 2 });
+  c.log.unshift({ time: 5000, id: "drone", quantity: 7 });
+  const restored = () => parseBackup(JSON.stringify(file)).colony.records;
+  assert.deepEqual(restored(), {
+    started: 0,
+    runStart: 0,
+    partial: true,
+    highest: 2,
+    hatched: 10,
+    peak: 56,
+    territory: 0,
+  });
+  c.log.splice(1, 0, { time: 3000, id: "ascend", quantity: 1 });
+  assert.equal(restored()?.runStart, 3000);
+  assert.equal(restored()?.started, 0);
+  c.log.length = 1;
+  assert.equal(restored()?.runStart, undefined);
+  c.log = [];
+  c.stock.drone = c.stock.queen = 0;
+  assert.equal(restored()?.started, 5000);
+  assert.equal(restored()?.highest, 0);
+});

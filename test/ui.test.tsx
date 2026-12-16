@@ -20,7 +20,7 @@ import {
 } from "@testing-library/react";
 import { App } from "../src/App.tsx";
 import { Board } from "../src/Board.tsx";
-import { Resources, Workshop } from "../src/Colony.tsx";
+import { eta, Resources, Workshop } from "../src/Colony.tsx";
 import { advance, buy, start } from "../game/model.ts";
 import { rank, stats, format, short, type Metric } from "../game/rank.ts";
 import { detectLanguage, setLanguage } from "../src/i18n.ts";
@@ -1102,6 +1102,8 @@ it("forecasts accelerating production and labels full populations", () => {
     1,
   );
   const c = advance(queen, 600250);
+  const exact = advance(queen, 610000);
+  expect(eta(queen, { meat: exact.stock.meat })).toEqual({ seconds: 10 });
   const view = render(<Workshop c={c} act={() => {}} busy={false} />);
   expect(document.querySelector("#swarmling .eta")?.textContent).toBe(
     "Ready in ~27s",

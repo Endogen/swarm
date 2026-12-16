@@ -151,39 +151,47 @@ function gap(page: BoardPage | undefined, key: Metric) {
 function BoardStats({ page, sort }: { page?: BoardPage; sort: Metric }) {
   const { you, total } = page ?? {};
   return (
-    <div className="panel stats">
-      <div>
-        <Trophy />
-        {t("board.yourRank", { metric: inSentence(t(`metric.${sort}`)) })}
-        <strong>{you ? "#" + you.rank : "–"}</strong>
+    <>
+      <div className="panel stats">
+        <div>
+          <Trophy />
+          {t("board.yourRank", { metric: inSentence(t(`metric.${sort}`)) })}
+          <strong>{you ? "#" + you.rank : "–"}</strong>
+        </div>
+        <div>
+          <UsersRound />
+          {t("board.players")}
+          <strong>{total === undefined ? "–" : format(total)}</strong>
+        </div>
+        <div>
+          <ChartNoAxesColumn />
+          <span>{t(page?.next ? "board.next" : "board.gap")}</span>
+          <strong>{gap(page, sort)}</strong>
+        </div>
+        <div title={t("board.history")}>
+          <TrendingUp />
+          <span>{t("board.change")}</span>
+          <strong>
+            <Movement change={you?.change} />
+          </strong>
+        </div>
       </div>
-      <div>
-        <UsersRound />
-        {t("board.players")}
-        <strong>{total === undefined ? "–" : format(total)}</strong>
-      </div>
-      <div>
-        <ChartNoAxesColumn />
-        <span>{t(page?.next ? "board.next" : "board.gap")}</span>
-        <strong>{gap(page, sort)}</strong>
-      </div>
-      <div title={t("board.history")}>
-        <TrendingUp />
-        <span>{t("board.change")}</span>
-        <strong>
-          <Movement change={you?.change} />
-        </strong>
-      </div>
-    </div>
+      {page && !you && <p className="joinBoard">{t("board.join")}</p>}
+    </>
   );
 }
-function visibleRows(page: BoardPage | undefined, search: string) {
-  const you = page?.you;
-  const matches = page?.rows.slice() ?? [];
+function visibleRows(
+  page: BoardPage | undefined,
+  search: string,
+  near: boolean,
+) {
+  if (!page) return [];
+  if (near) return page.nearby ?? [];
+  const { you, rows } = page;
   // Keep your own row visible below the top of the board.
-  if (you && !search.trim() && !matches.some((p) => p.id === you.id))
-    matches.push(you);
-  return matches;
+  if (you && !search.trim() && !rows.some((p) => p.id === you.id))
+    return [...rows, you];
+  return rows;
 }
 function BoardNotice({
   page,
@@ -230,8 +238,7 @@ export function Board({ id }: { id: string }) {
   if (page?.you && page.you.id !== id)
     return <p role="alert">{t("error.session")}</p>;
 
-  const columns = [sort, ...keys.filter((k) => k !== sort)];
-  const matches = near ? (page?.nearby ?? []) : visibleRows(page, search);
+  const matches = visibleRows(page, search, near);
   return (
     <section className="board">
       <div className="title">
@@ -240,7 +247,6 @@ export function Board({ id }: { id: string }) {
       </div>
       <p>{t("board.intro")}</p>
       <BoardStats {...{ page, sort }} />
-      {page && !page.you && <p className="joinBoard">{t("board.join")}</p>}
       <div className="panel">
         <div className="tools">
           <div className="boardViews">
@@ -288,25 +294,7 @@ export function Board({ id }: { id: string }) {
             ))}
           </select>
         </div>
-        <div className="scroll">
-          <table>
-            <thead>
-              <tr>
-                <th>#</th>
-                <th>{t("board.player")}</th>
-                {columns.map((k) => (
-                  <th key={k} aria-sort={sort === k ? "descending" : "none"}>
-                    <button onClick={() => set(k)}>
-                      {t(`metric.${k}`)}
-                      {sort === k && <ArrowDown />}
-                    </button>
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <Rows {...{ matches, sort, id, select, columns }} />
-          </table>
-        </div>
+        <BoardTable {...{ matches, sort, id, select, set }} />
         <BoardNotice page={page} failed={!!result && !page} id={id} />
       </div>
       <p className="historyNote">{t("board.history")}</p>
@@ -317,17 +305,49 @@ export function Board({ id }: { id: string }) {
   );
 }
 
+type RowProps = {
+  matches: BoardRow[];
+  sort: Metric;
+  id: string;
+  select: (id: string) => void;
+};
+function BoardTable({
+  matches,
+  sort,
+  id,
+  select,
+  set,
+}: RowProps & { set: (metric: Metric) => void }) {
+  const columns = [sort, ...keys.filter((k) => k !== sort)];
+  return (
+    <div className="scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>{t("board.player")}</th>
+            {columns.map((k) => (
+              <th key={k} aria-sort={sort === k ? "descending" : "none"}>
+                <button onClick={() => set(k)}>
+                  {t(`metric.${k}`)}
+                  {sort === k && <ArrowDown />}
+                </button>
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <Rows {...{ matches, sort, id, select, columns }} />
+      </table>
+    </div>
+  );
+}
 function Rows({
   matches,
   sort,
   id,
   select,
   columns,
-}: {
-  matches: BoardRow[];
-  sort: Metric;
-  id: string;
-  select: (id: string) => void;
+}: RowProps & {
   columns: Metric[];
 }) {
   return (

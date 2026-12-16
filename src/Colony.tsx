@@ -199,6 +199,13 @@ function Tip({ lesson, dismiss }: { lesson: Lesson; dismiss: () => void }) {
     </p>
   );
 }
+function capacity(item: Item, c: Colony) {
+  const unit = item.group === "Units";
+  return {
+    maxed: c.stock[item.id] >= (unit ? limit : 100),
+    ceiling: t(unit ? "unit.full" : "unit.maxLevel"),
+  };
+}
 function UnitRow({
   item,
   c,
@@ -216,8 +223,7 @@ function UnitRow({
   const { id, group } = item;
   const { quantity, cost, canBuy, tooSmall } = quote(c, id, order);
   const rate = output(c, item);
-  const maxed = c.stock[id] >= (group === "Units" ? limit : 100);
-  const ceiling = t(group === "Units" ? "unit.full" : "unit.maxLevel");
+  const { maxed, ceiling } = capacity(item, c);
   return (
     <div className="unit">
       <div className="portrait">

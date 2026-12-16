@@ -26,7 +26,6 @@ export const en = {
     "Compared with the first standings recorded in the same hour yesterday. A dash means no history yet.",
   "board.join": "Hatch your first drone to join the leaderboard.",
   "board.max": "Maximum ascensions",
-  "board.atTop": "Joint first",
   "group.Units": "Units",
   "group.Structures": "Structures",
   "group.Upgrades": "Upgrades",

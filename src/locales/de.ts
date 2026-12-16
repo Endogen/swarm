@@ -28,7 +28,6 @@ export const de: Record<Key, string> = {
   "board.join":
     "Lass deine erste Drohne schlüpfen, um in die Rangliste zu kommen.",
   "board.max": "Maximale Aufstiege",
-  "board.atTop": "Geteilter erster Platz",
   "group.Units": "Einheiten",
   "group.Structures": "Gebäude",
   "group.Upgrades": "Upgrades",

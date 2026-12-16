@@ -61,6 +61,13 @@ function validStock(stock: Colony["stock"]) {
     levels.every(({ id }) => level(stock[id]))
   );
 }
+function validLog(log: LogEntry[], at: number) {
+  return (
+    Array.isArray(log) &&
+    log.length <= 20 &&
+    log.every((entry) => validEntry(entry, at))
+  );
+}
 function validColony(c: Colony) {
   return (
     count(c.at) &&
@@ -69,9 +76,7 @@ function validColony(c: Colony) {
     total(c.harvest) &&
     (c.records === undefined || validRecords(c.records, c.at)) &&
     validStock(c.stock) &&
-    Array.isArray(c.log) &&
-    c.log.length <= 20 &&
-    c.log.every((entry) => validEntry(entry, c.at))
+    validLog(c.log, c.at)
   );
 }
 // Keep accumulated resources when a backup or a corrected local clock

@@ -234,3 +234,11 @@ test("a full intermediate tier stops adding producers during offline growth", ()
   assert.ok(Math.abs(whole.harvest / 1e200 - 16 / 27) < 1e-12);
   assert.ok(Math.abs((whole.harvest - split.harvest) / whole.harvest) < 1e-12);
 });
+
+test("a same-tick ascension record is preserved across subsequent runs", () => {
+  const c = start(0);
+  c.stock.energy = 1000;
+  const next = advance(ascend(c), 1000);
+  next.stock.energy = 1000;
+  assert.equal(ascend(next).records?.fastest, 0);
+});

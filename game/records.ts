@@ -31,7 +31,7 @@ export function withRecords(c: Colony): Colony {
   const runStart = c.log.find(
     (e) => e.id === "start" || e.id === "ascend",
   )?.time;
-  const highest = workers.findLast((x) => c.stock[x.id] > 0)?.tier ?? 0;
+  const highest = workers.findLastIndex((x) => c.stock[x.id] > 0) + 1;
   const hatched = [...workers, ...scouts].reduce(
     (n, x) => n + c.stock[x.id],
     0,
