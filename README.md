@@ -55,7 +55,19 @@ The game is available in English and German. It follows the browser's preferred 
 
 The leaderboard refreshes every five seconds while open and shows the top 50 players plus your own row. Server rank uses lifetime harvested biomass, including production while away. Spending and ascension keep that total intact. Select another metric to rank by swarm size, biomass per second, territory, energy or ascensions. Search keeps the original rank. Select another player for a side-by-side comparison including available stock, unit counts, buildings and upgrades.
 
-A new browser profile creates a new colony on its first visit. The server stores its save. A one-year HTTP-only cookie identifies the player. **Clearing or losing that cookie loses access to the colony.** There is no account recovery or cross-device sign-in. Use a second browser profile to test another player. All players on the same server can see names and current colony statistics. The activity log stays private.
+A new browser profile creates a colony on its first visit. The server stores the save and identifies the browser with a one-year HTTP-only cookie. All players on the same server can see names and current colony statistics. Only browsers signed into a colony can read its activity log.
+
+### Play the same ranked colony on another device
+
+1. On a device that already has the colony, open **Settings → Create code**.
+2. On the other device, open the **same multiplayer server** and choose **Settings → Enter code**. If that browser is already linked to a different colony, sign out there first.
+3. Enter the code and select **Sign in** within five minutes. Each code works once. Creating a new one cancels the previous one.
+
+Keep the code private. Anyone who uses it can play and change your colony. Both devices share one save and leaderboard entry. Changes normally appear within five seconds. If an order conflicts with another device's purchase, check the refreshed prices and try again.
+
+**Sign out** on a linked device to return to its previous colony if its original cookie is still present. **Sign out other devices** in the original browser disconnects every linked device and cancels any pending code. Keep at least one browser signed in. If all cookies expire or are cleared, there is no account recovery.
+
+The GitHub Pages edition remains local. Use [Colony backup](#back-up-or-move-a-colony) to move a solo save.
 
 ## Build and publish single player
 
@@ -75,6 +87,7 @@ The static output goes to `dist-solo` with the project base path `/swarm/`. Serv
 - Put public deployments behind HTTPS and set `SECURE_COOKIE=1`. Set `TRUST_PROXY` to your trusted proxy address or subnet when applicable. Leave it unset for direct connections. Rate limits use the client IP. Behind a proxy without `TRUST_PROXY`, every player shares one limit of 600 requests per minute, enough for only about 25 players.
 - Back up the data directory with the service stopped, or use SQLite's online backup facility. Avoid removing the Docker volume when upgrading.
 - Game actions use a revision check. The server computes production and costs from elapsed server time and rejects stale or unaffordable actions. Clients cannot post a score. Guest players can create multiple colonies, up to 30 new colonies per IP per hour.
+- Sign-in accepts up to 10 attempts per IP per minute. The server stores hashes of the codes and device tokens in two new SQLite tables, created at startup. Existing browser cookies continue to work. A linked session expires after one year or on sign-out.
 - Every colony's public state is held in memory. Standings are recomputed at most every two seconds, not on each purchase. Servers with more than 2,000 colonies recompute them in slices between requests, serving the previous standings meanwhile. The server compresses responses and caches fingerprinted assets for a year. A load test on one process handled 100,000 colonies with 2,000 players active at once, with a median response under 5 ms and no errors. Memory use is roughly 6 KiB per colony.
 - Stocks and lifetime harvest cap at 1e200. Structures, upgrades and ascensions cap at 100 levels. Large values use floating-point arithmetic.
 
