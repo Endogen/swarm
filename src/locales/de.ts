@@ -174,7 +174,7 @@ export const de: Record<Key, string> = {
   "device.signin": "Anmelden",
   "device.signout": "Abmelden",
   "device.leave":
-    "Auf diesem Gerät abmelden und zur vorherigen Kolonie zurückkehren? Stelle sicher, dass du auf einem anderen Gerät noch Zugriff hast.",
+    "Auf diesem Gerät abmelden? Falls verfügbar, kehrst du zur vorherigen Kolonie zurück. Stelle sicher, dass du auf einem anderen Gerät noch Zugriff hast.",
   "device.revoke": "Andere Geräte abmelden",
   "device.revokeHint":
     "Alle anderen Geräte abmelden und den ungenutzten Code sperren? Dieser Browser bleibt angemeldet.",

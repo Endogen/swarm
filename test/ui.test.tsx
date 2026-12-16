@@ -1052,6 +1052,8 @@ it("follows remote names, preserves drafts on purchases and flags competing edit
   }
   await change("Vega", 1);
   expect(field().value).toBe("Vega");
+  fireEvent.change(field(), { target: { value: "" } });
+  expect(field().value).toBe("");
   fireEvent.change(field(), { target: { value: "Draft" } });
   await change("Vega", 2);
   expect(field().value).toBe("Draft");
@@ -1063,4 +1065,32 @@ it("follows remote names, preserves drafts on purchases and flags competing edit
   ).toBe(true);
   press("Use current name");
   expect(field().value).toBe("Lyra");
+  fireEvent.change(field(), { target: { value: "Orion" } });
+  await change("Orion", 4);
+  expect(screen.queryByRole("alert")).toBeNull();
+  await change("Vega", 5);
+  expect(field().value).toBe("Vega");
+});
+
+it("keeps a new code through a delayed check of its predecessor", async () => {
+  const fetch = openDevices();
+  await screen.findByText("Vesper Prime");
+  press("Settings");
+  fetch.mockResolvedValueOnce(Response.json({ code: "1111-2222-3333", id: 1 }));
+  press("Create code");
+  await screen.findByText("1111-2222-3333");
+  const { delayed, resolve } = delayedResponse();
+  fetch.mockImplementation(async (path: string) =>
+    path === "/api/devices/status"
+      ? delayed
+      : Response.json({ id: "a", name: "Orion", colony: start(0), version: 0 }),
+  );
+  await act(async () => {
+    fireEvent(document, new Event("visibilitychange"));
+  });
+  fetch.mockResolvedValueOnce(Response.json({ code: "2222-3333-4444", id: 2 }));
+  press("New code");
+  await screen.findByText("2222-3333-4444");
+  await act(async () => resolve(Response.json({})));
+  expect(screen.getByText("2222-3333-4444")).toBeTruthy();
 });

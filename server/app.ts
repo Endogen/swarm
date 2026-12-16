@@ -135,9 +135,9 @@ export function openServer(file: string, options: Options = {}) {
       res.locals.player = read(row);
       return next();
     }
-    if (req.path === "/devices/signin" && req.method === "POST") return next();
-    if (req.path !== "/session" || req.method !== "POST")
-      return res.sendStatus(401);
+    if (req.method !== "POST") return res.sendStatus(401);
+    if (req.path === "/devices/signin") return next();
+    if (req.path !== "/session") return res.sendStatus(401);
     signup(req, res, () => {
       try {
         res.locals.player = register(res);

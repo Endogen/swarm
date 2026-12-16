@@ -170,7 +170,7 @@ export const en = {
   "device.signin": "Sign in",
   "device.signout": "Sign out",
   "device.leave":
-    "Sign out on this device and return to its previous colony? Make sure you still have access on another device.",
+    "Sign out on this device? You’ll return to its previous colony if available. Make sure you still have access on another device.",
   "device.revoke": "Sign out other devices",
   "device.revokeHint":
     "Sign out all other devices and cancel any unused code? This browser stays signed in.",

@@ -1841,7 +1841,16 @@ dialog:has(> section > .deviceSignIn) h2 {
   line-height: 1.5;
 }
 .startup > section > p {
-  color: var(--mute);
+  margin-bottom: 16px;
+}
+.startup > section > .primary,
+.startup .saveButtons .primary {
+  width: 100%;
+  max-width: none;
+  min-height: 44px;
+}
+.startup .savePreview + .saveButtons {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
 }
 .startup .retry {
   width: 100%;

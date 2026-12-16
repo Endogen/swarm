@@ -39,7 +39,7 @@ function sessionCookies(db: DatabaseSync) {
   ) {
     const scoped = cookies.get(base + suffix);
     const token = scoped ?? cookies.get(base);
-    if (!token || !/^[a-f0-9]{64}$/.test(token)) return;
+    if (!token?.match(/^[a-f0-9]{64}$/)) return;
     const key = hash(token);
     const row = find(key);
     if (!row) return;
@@ -84,7 +84,8 @@ export function devices(db: DatabaseSync) {
   }
 
   // A random row ID distinguishes replacements even within the same
-  // millisecond. Keep SQLite row IDs within JS safe integers. Expose only that ID to other tabs, never the secret.
+  // millisecond. Limit it to 53 bits so JS can represent it exactly.
+  // Other tabs receive only this ID, never the secret.
   const current = db.prepare(
     "SELECT rowid AS id FROM device_codes WHERE player=? AND expires>?",
   );
@@ -106,8 +107,8 @@ export function devices(db: DatabaseSync) {
     res.json(current.get(res.locals.player.id, Date.now()) ?? {});
   });
   router.use((req, res, next) => {
-    if (req.body?.playerId !== (res.locals.player?.id ?? null))
-      return res.sendStatus(409);
+    const expected = res.locals.player ? res.locals.player.id : null;
+    if (req.body?.playerId !== expected) return res.sendStatus(409);
     next();
   });
   router.post("/code", (req, res) => {

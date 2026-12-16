@@ -23,12 +23,13 @@ function useCode() {
   const [inactive, setInactive] = useState(false);
   useEffect(() => {
     if (!issued) return;
+    const { id } = issued;
     let live = true;
     async function check() {
       if (document.hidden) return;
       try {
         const current = await request("devices/status");
-        if (live && current.id !== issued?.id) {
+        if (live && current.id !== id) {
           setInactive(true);
           setIssued(undefined);
         }

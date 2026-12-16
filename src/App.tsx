@@ -319,6 +319,21 @@ function ResetSave({
     </div>
   );
 }
+function useNameDraft(name: string) {
+  const [draft, setDraft] = useState<{ base: string; value: string }>();
+  // Once another session saves the draft, follow subsequent changes again.
+  if (draft?.value === name) setDraft(undefined);
+  const conflict = !!draft && draft.base !== name;
+  function edit(value: string) {
+    setDraft({ base: draft ? draft.base : name, value });
+  }
+  return {
+    value: draft?.value ?? name,
+    conflict,
+    edit,
+    discard: () => setDraft(undefined),
+  };
+}
 function Rename({
   player,
   controls,
@@ -328,9 +343,7 @@ function Rename({
   controls: Controls;
   error: string;
 }) {
-  const [draft, setDraft] = useState<{ base: string; value: string }>();
-  const conflict =
-    !!draft && draft.base !== player.name && draft.value !== player.name;
+  const { value, edit, conflict, discard } = useNameDraft(player.name);
   return (
     <form
       className="rename"
@@ -351,15 +364,8 @@ function Rename({
           required
           minLength={2}
           maxLength={20}
-          value={draft?.value ?? player.name}
-          onChange={(event) => {
-            const value = event.target.value;
-            setDraft(
-              value === player.name
-                ? undefined
-                : { base: draft?.base ?? player.name, value },
-            );
-          }}
+          value={value}
+          onChange={(event) => edit(event.target.value)}
         />
         <button
           type="submit"
@@ -372,7 +378,7 @@ function Rename({
       {conflict && (
         <p role="alert">
           {t("settings.conflict", { name: player.name })}{" "}
-          <button type="button" onClick={() => setDraft(undefined)}>
+          <button type="button" onClick={discard}>
             {t("settings.current")}
           </button>
         </p>
@@ -421,38 +427,19 @@ function ProfileSettings({
     </>
   );
 }
-export function App() {
-  const [page, go] = useState<Page>("Colony");
-  const game = useGame(page === "Leaderboard");
-  const {
-    player,
-    colony: c,
-    send,
-    busy,
-    error,
-    offline,
-    problem,
-    clear,
-    rank,
-  } = game;
-  const { guide, hinted } = usePageGuide(page, c);
-  const [modal, open] = useState(false);
-  // Text is looked up when rendering, so switching only needs a re-render.
-  const [lang, setLang] = useState(language);
-  function changeLanguage(next: Lang) {
-    setLanguage(next, true);
-    setLang(next);
-  }
-  const [audio, toggleAudio] = useSetting("audio", false);
-  const [motion, toggleMotion] = useSetting(
-    "motion",
-    !matchMedia("(prefers-reduced-motion: reduce)").matches,
+function ClockNotice({ game }: { game: Game }) {
+  if (!("adjust" in game) || !game.adjust) return null;
+  return (
+    <div role="alert" className="clockNotice">
+      {t("solo.clock")}{" "}
+      <button disabled={game.busy} onClick={game.adjust}>
+        {t("solo.adjust")}
+      </button>
+    </div>
   );
-  function close() {
-    open(false);
-    clear();
-  }
-  const act = createAction(send, close, audio);
+}
+function Startup({ game, onRecovery }: { game: Game; onRecovery: () => void }) {
+  const { busy, problem, error } = game;
   if (!solo && problem === "error.signup")
     return (
       <main className="startup">
@@ -480,24 +467,47 @@ export function App() {
             player={game.damaged}
             busy={busy}
             restore={game.restore}
+            onRestored={onRecovery}
           />
-          <ResetSave
-            game={game}
-            onReset={() => {
-              go("Colony");
-              close();
-            }}
-          />
+          <ResetSave game={game} onReset={onRecovery} />
         </section>
       </main>
     );
-  if (!player || !c)
-    return (
-      <div className="loading">
-        <SwarmMark />
-        {t(problem ?? loadingLabel)}
-      </div>
-    );
+
+  return (
+    <div className="loading">
+      <SwarmMark />
+      {t(problem ?? loadingLabel)}
+    </div>
+  );
+}
+export function App() {
+  const [page, go] = useState<Page>("Colony");
+  const game = useGame(page === "Leaderboard");
+  const { player, colony: c, send, busy, error, offline, clear, rank } = game;
+  const { guide, hinted } = usePageGuide(page, c);
+  const [modal, open] = useState(false);
+  // Text is looked up when rendering, so switching only needs a re-render.
+  const [lang, setLang] = useState(language);
+  function changeLanguage(next: Lang) {
+    setLanguage(next, true);
+    setLang(next);
+  }
+  const [audio, toggleAudio] = useSetting("audio", false);
+  const [motion, toggleMotion] = useSetting(
+    "motion",
+    !matchMedia("(prefers-reduced-motion: reduce)").matches,
+  );
+  function close() {
+    open(false);
+    clear();
+  }
+  const act = createAction(send, close, audio);
+  function returnHome() {
+    go("Colony");
+    close();
+  }
+  if (!player || !c) return <Startup game={game} onRecovery={returnHome} />;
   const me: Standing = { ...c, id: player.id, name: player.name };
   const controls = { c, busy: busy || offline, act };
   return (
@@ -508,14 +518,7 @@ export function App() {
       />
       <main className="wrap">
         <Alerts offline={offline} error={modal ? "" : error} clear={clear} />
-        {solo && "adjust" in game && game.adjust && (
-          <div role="alert" className="clockNotice">
-            {t("solo.clock")}{" "}
-            <button disabled={busy} onClick={game.adjust}>
-              {t("solo.adjust")}
-            </button>
-          </div>
-        )}
+        {solo && <ClockNotice game={game} />}
         <Content
           key={player.id}
           {...{ page, me, controls, motion, rank, go, guide }}
@@ -559,10 +562,7 @@ export function App() {
             key={player.id + ":" + player.version}
             game={game}
             name={player.name}
-            onReset={() => {
-              go("Colony");
-              close();
-            }}
+            onReset={returnHome}
           />
         </Modal>
       )}

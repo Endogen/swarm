@@ -404,6 +404,8 @@ test("independent databases keep separate cookies and adopt only their own legac
     (await b.request("session", legacy)).headers.get("set-cookie"),
     null,
   );
+  const empty = name(first.cookie) + "=; " + legacy;
+  assert.equal((await a.request("session", empty)).status, 401);
   const migrated = await a.request("session", legacy);
   assert.equal(migrated.headers.get("set-cookie")?.split(";")[0], first.cookie);
   const { code } = await (

@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  DamagedSave,
   openSave,
   saveAction,
   saveKey,
@@ -273,4 +274,25 @@ test("a local clock rollback shifts the log once and invalidates old tabs", () =
     /stale/,
   );
   assert.equal(openSave(db, 3000).colony.harvest, 3);
+});
+
+test("recovery requires the exact damaged value and rejects ordinary actions", () => {
+  const db = store();
+  const raw = "incomplete";
+  db.setItem(saveKey, raw);
+  let damaged: unknown;
+  try {
+    openSave(db, 0);
+  } catch (e) {
+    damaged = e;
+  }
+  assert.ok(damaged instanceof DamagedSave);
+  const original = damaged;
+  assert.throws(() => saveAction(db, original, hatch, 0), /corrupt/);
+  db.setItem(saveKey, "other data");
+  assert.throws(() => saveAction(db, original, { type: "reset" }, 0), /stale/);
+  assert.equal(db.getItem(saveKey), "other data");
+  db.setItem(saveKey, raw);
+  const reset = saveAction(db, original, { type: "reset" }, 1);
+  assert.deepEqual(reset, openSave(db, 1));
 });

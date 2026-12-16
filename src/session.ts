@@ -55,7 +55,7 @@ export function useSession(showBoard: boolean) {
       pending.current = false;
     }
   }
-  usePolling(showBoard, expired || problem === "error.signup", refresh);
+  usePolling(showBoard, problem, refresh);
   const player = expired ? undefined : snapshot?.player;
   const { send, busy, error, clear } = useOrders(player, accept, (key) =>
     key === "error.session" ? report(key) : void refresh(),
@@ -77,9 +77,10 @@ export function useSession(showBoard: boolean) {
 
 function usePolling(
   showBoard: boolean,
-  paused: boolean,
+  problem: Key | undefined,
   refresh: () => Promise<void>,
 ) {
+  const paused = problem === "error.session" || problem === "error.signup";
   const [, tick] = useState(0);
   useEffect(() => {
     if (paused) return;
