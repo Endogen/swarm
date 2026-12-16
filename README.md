@@ -14,16 +14,20 @@ For older saves, the game replays a complete activity log to recover milestones 
 
 Open **Projects → Achievements** or **Stats → Achievements** to see all 11 collectible titles. Hatch a drone for **Pioneer**. Existing colonies receive credit for milestones their saved records can confirm. Choose one title at a time and change it whenever you like. In ranked play your equipped title and emblem appear on the leaderboard. Project progress and your other titles stay private.
 
-At **1e200 lifetime biomass**, choose any project. One project can run at a time. While your colony produces biomass, 25% of new production goes to the active project, including while you are away. The colony shows the remaining spendable rate. Lifetime biomass, peak production and leaderboard rates count the full output. Funding ends automatically at completion.
+At **1e200 lifetime biomass**, projects become available. Start one at a time when your gross biomass production reaches its minimum. The active project uses 25% of new production. The colony shows the remaining spendable rate. Lifetime biomass, peak production and leaderboard rates count the full output.
 
-| Project | Production time | Cosmetic reward | Title |
-| --- | ---: | --- | --- |
-| Planetary Hive | 30 min | Amber Spire appearance | Hive Sovereign |
-| Orbital Swarm | 2 hours | Orbital emblem | Orbit Walker |
-| Stellar Colony | 8 hours | Nacre homeworld | Starfarer |
-| Galactic Swarm | 24 hours | Astral Crown appearance | Voice of the Galaxy |
+| Project | Minimum biomass/s | Production time | Cosmetic reward | Title |
+| --- | ---: | ---: | --- | --- |
+| Planetary Hive | 1e150 | 30 min | Amber Spire appearance | Hive Sovereign |
+| Orbital Swarm | 1e175 | 2 hours | Orbital emblem | Orbit Walker |
+| Stellar Colony | 1e200 | 8 hours | Nacre homeworld | Starfarer |
+| Galactic Swarm | 1e220 | 24 hours | Astral Crown appearance | Voice of the Galaxy |
 
-Pause or switch projects without losing time already invested. Ascension preserves project progress and rewards. Hatch a drone after ascending to resume an active project. Equip completed rewards in **Projects** and titles in **Achievements**. Appearances and emblems are purely cosmetic. You can restore Vesper Prime at any time.
+When production drops below the minimum, the timer and contribution pause. Both resume automatically when the rate recovers, including while you are away. Funding stops at completion. You can manually pause or switch projects without losing time already invested. Ascension preserves project progress and rewards. After ascending, rebuild production to the required rate to resume the active project.
+
+New titles and project completions stay in a private notice until you dismiss it or open the collection from it. Dismissals sync across linked devices. Equip completed rewards in **Projects** and titles in **Achievements**. Appearances and emblems are purely cosmetic. You can restore Vesper Prime at any time.
+
+When upgrading from the original projects release, ranked servers credit earlier progress through the first updated server launch. Solo games credit earlier progress through the first load of the old save or import of an old backup.
 
 ## Single player
 
