@@ -25,12 +25,27 @@ export function stats(p: Standing): Standing & Stats {
     energy: p.stock.energy,
   };
 }
+// Only leaderboard values are rounded. A stable key makes ties transitive
+// across save boundaries, historical snapshots and different sort orders.
+function score(n: number) {
+  return n === 0 ? 0 : Number(n.toPrecision(12));
+}
+export function scores<T extends Stats>(p: T): T {
+  return {
+    ...p,
+    harvest: score(p.harvest),
+    rate: score(p.rate),
+    territory: score(p.territory),
+    energy: score(p.energy),
+    size: Number.isSafeInteger(p.size) ? p.size : score(p.size),
+  };
+}
 export function byMetric(key: Metric) {
   return (a: Stats & { id: string }, b: Stats & { id: string }) =>
     b[key] - a[key] || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 }
 export function rank(players: Standing[], key: Metric) {
-  return players.map(stats).sort(byMetric(key));
+  return players.map((p) => scores(stats(p))).sort(byMetric(key));
 }
 // Number display follows the interface language. Values are rounded down
 // so a displayed amount never looks affordable when it is not. German

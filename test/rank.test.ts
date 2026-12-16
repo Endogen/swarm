@@ -56,3 +56,14 @@ test("leaderboard and short balances use their documented precision thresholds",
   assert.equal(format(1e21), "1e21");
   assert.equal(format(0.1239, 3), "0.123");
 });
+
+test("ranking ignores numerical noise at huge scales and preserves meaningful gaps", () => {
+  const a = { ...start(1), id: "a", name: "A", harvest: 1e220 };
+  const b = { ...a, id: "b", harvest: 1.000000000000001e220 };
+  assert.equal(rank([a, b], "harvest")[0].id, "a");
+  assert.equal(
+    rank([a, { ...b, harvest: 1.000000001e220 }], "harvest")[0].id,
+    "b",
+  );
+  assert.equal(b.harvest, 1.000000000000001e220);
+});

@@ -10,9 +10,9 @@ import compression from "compression";
 import helmet from "helmet";
 import { rateLimit } from "express-rate-limit";
 import { start, advance, buy, ascend, type Colony } from "../game/model.ts";
-import { withRecords } from "../game/records.ts";
+import { biomassCutover, restoreColony } from "./migration.ts";
 import { leaderboard, type Standings } from "./standings.ts";
-import { stats, metrics, type Metric } from "../game/rank.ts";
+import { scores, stats, metrics, type Metric } from "../game/rank.ts";
 import { validName } from "../game/protocol.ts";
 import type { Player, Standing, Stats } from "../game/protocol.ts";
 
@@ -24,12 +24,12 @@ export type Options = {
   signupsPerHour?: number;
 };
 type Row = Standing & Stats;
-function read(row: Record<string, unknown>): Player {
+function read(row: Record<string, unknown>, cutover: number): Player {
   return {
     id: String(row.id),
     name: String(row.name),
     version: Number(row.version),
-    colony: advance(withRecords(JSON.parse(String(row.state))), Date.now()),
+    colony: advance(restoreColony(String(row.state), cutover), Date.now()),
   };
 }
 function standing({
@@ -74,13 +74,18 @@ export function openServer(file: string, options: Options = {}) {
   db.exec(`PRAGMA journal_mode=WAL;
  PRAGMA synchronous=NORMAL;
  CREATE TABLE IF NOT EXISTS players(id TEXT PRIMARY KEY, secret TEXT UNIQUE, name TEXT UNIQUE COLLATE NOCASE, version INTEGER, state TEXT)`);
+  const cutover = biomassCutover(db);
   const access = devices(db);
   const save = db.prepare(
     "UPDATE players SET name=?,state=?,version=? WHERE id=? AND version=?",
   );
   const insert = db.prepare("INSERT INTO players VALUES(?,?,?,?,?)");
 
-  const { colonies, board, rankOf, remember } = createRankings(db, refreshMs);
+  const { colonies, board, rankOf, remember } = createRankings(
+    db,
+    refreshMs,
+    cutover,
+  );
   function register(res: Response) {
     const token = randomBytes(32).toString("hex");
     const id = randomUUID();
@@ -117,7 +122,7 @@ export function openServer(file: string, options: Options = {}) {
       return res.sendStatus(415);
     const row = access.lookup(req, res);
     if (row) {
-      res.locals.player = read(row);
+      res.locals.player = read(row, cutover);
       return next();
     }
     if (req.method !== "POST") return res.sendStatus(401);
@@ -220,17 +225,19 @@ function handleError(
   res.sendStatus(500);
 }
 
-function createRankings(db: DatabaseSync, refreshMs: number) {
-  const colonies = loadColonies(db);
+function createRankings(db: DatabaseSync, refreshMs: number, cutover: number) {
+  const colonies = loadColonies(db, cutover);
   const remember = (p: Player) => colonies.set(p.id, standing(p));
 
   const project = (s: Standing, now: number): Row =>
-    stats(
-      standing({
-        id: s.id,
-        name: s.name,
-        colony: advance({ ...s, log: [] }, now),
-      }),
+    scores(
+      stats(
+        standing({
+          id: s.id,
+          name: s.name,
+          colony: advance({ ...s, log: [] }, now),
+        }),
+      ),
     );
   // Small servers rebuild in one go. Larger ones rebuild in slices between
   // requests and keep serving the previous standings until the new set is
@@ -295,12 +302,12 @@ function createApp() {
   return app;
 }
 
-function loadColonies(db: DatabaseSync) {
+function loadColonies(db: DatabaseSync, cutover: number) {
   // Every colony's public state stays in memory, updated on each save, so
   // ranking never re-reads or re-parses the database.
   const colonies = new Map<string, Standing>();
   for (const row of db.prepare("SELECT id,name,state FROM players").all()) {
-    const colony: Colony = JSON.parse(String(row.state));
+    const colony = restoreColony(String(row.state), cutover);
     colonies.set(
       String(row.id),
       standing({ id: String(row.id), name: String(row.name), colony }),

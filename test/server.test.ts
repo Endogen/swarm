@@ -633,3 +633,118 @@ test("formerly tied legacy colonies keep earning above 1e200 across restarts", a
   assert.equal(colony.records.peak, 1e200);
   assert.equal(colony.records.started, now - 2000);
 });
+
+test("renaming alone cannot move a colony out of a production tie", async (t) => {
+  const base = Date.now();
+  let now = base;
+  t.mock.method(Date, "now", () => now);
+  const api = await serve();
+  t.after(api.close);
+  const a = await joinGame(api.request),
+    b = await joinGame(api.request);
+  for (const p of [a, b]) await hatch(api, p.cookie, 3);
+  now = base + 20001;
+  assert.equal(
+    (
+      await api.request("action", a.cookie, {
+        version: 1,
+        type: "rename",
+        name: "Comet",
+      })
+    ).status,
+    200,
+  );
+  for (const elapsed of [21100, 46100, 66100]) {
+    now = base + elapsed;
+    const page = await (await api.request("board", b.cookie)).json();
+    assert.equal(page.you.rank, 1);
+    assert.equal(page.next, undefined);
+    assert.equal(page.rows[1].rank, 1);
+    assert.equal(page.rows[0].harvest, page.rows[1].harvest);
+  }
+});
+
+test("old saves share one biomass cutover across reads and restarts", async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "cutover-")),
+    file = join(dir, "test.sqlite");
+  let now = Date.now();
+  t.mock.method(Date, "now", () => now);
+  let api = await serve(file);
+  t.after(() => {
+    api.close();
+    rmSync(dir, { recursive: true });
+  });
+  const a = await joinGame(api.request),
+    b = await joinGame(api.request),
+    modern = await joinGame(api.request);
+  api.close();
+  const db = new DatabaseSync(file);
+  // A pre-upgrade database has no cutover or history.
+  const rows = db.prepare("SELECT * FROM players").all();
+  db.exec("DROP TABLE IF EXISTS biomass_cutover; DROP TABLE rank_history");
+  for (const row of rows) {
+    const c = JSON.parse(String(row.state));
+    const recent = row.id === modern.player.id;
+    if (!recent) delete c.records;
+    if (row.id === a.player.id) c.at -= 86400000;
+    c.stock.drone = 1e200;
+    c.stock.meat = c.harvest = recent ? 5e200 : 1e200;
+    db.prepare("UPDATE players SET state=? WHERE id=?").run(
+      JSON.stringify(c),
+      row.id,
+    );
+  }
+  db.close();
+  api = await serve(file);
+  api.close();
+  now += 2000;
+  api = await serve(file);
+  const board = await (await api.request("board", a.cookie)).json();
+  assert.equal(board.you.rank, 2);
+  assert.equal(board.you.harvest, 3e200);
+  assert.equal(board.rows[2].rank, 2);
+  assert.equal(board.leader.harvest, 7e200);
+  for (const guest of [a, b]) {
+    const { colony, rank } = await (
+      await api.request("session", guest.cookie)
+    ).json();
+    const detail = await (
+      await api.request("player/" + guest.player.id, a.cookie)
+    ).json();
+    assert.equal(rank, 2);
+    assert.equal(colony.harvest, 3e200);
+    assert.equal(colony.stock.meat, 3e200);
+    assert.equal(detail.harvest, 3e200);
+  }
+});
+
+test("the first retained uncapped hour survives pruning and restarts", async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "history-start-")),
+    file = join(dir, "test.sqlite");
+  const hour = 500000;
+  let now = (hour + 2) * 3600000;
+  t.mock.method(Date, "now", () => now);
+  let api = await serve(file);
+  t.after(() => {
+    api.close();
+    rmSync(dir, { recursive: true });
+  });
+  const a = await joinGame(api.request);
+  api.close();
+  const db = new DatabaseSync(file);
+  db.exec("DROP TABLE IF EXISTS biomass_cutover");
+  db.prepare("INSERT INTO rank_history VALUES(?,?)").run(hour, "[]");
+  const c = a.player.colony;
+  delete c.records;
+  c.stock.drone = c.harvest = c.stock.meat = 1e200;
+  c.at = (hour - 4) * 3600000;
+  db.prepare("UPDATE players SET state=?").run(JSON.stringify(c));
+  db.close();
+  for (const h of [2, 48, 72]) {
+    now = (hour + h) * 3600000;
+    api = await serve(file);
+    const body = await (await api.request("session", a.cookie)).json();
+    assert.equal(body.colony.harvest, 1e200 + 1e200 * h * 3600);
+    if (h !== 72) api.close();
+  }
+});

@@ -1,6 +1,6 @@
 import type { DatabaseSync } from "node:sqlite";
 import type { BoardPage, BoardRow, Stats, Standing } from "../game/protocol.ts";
-import { byMetric, type Metric } from "../game/rank.ts";
+import { scores, byMetric, type Metric } from "../game/rank.ts";
 
 type Score = Stats & { id: string };
 type PlayerScore = Standing & Stats;
@@ -38,7 +38,7 @@ function snapshot({
   return { id, harvest, size, rate, energy, territory, ascensions };
 }
 function previousRanks(rows: Score[], metric: Metric) {
-  const { rows: sorted, ranks } = order(rows, metric);
+  const { rows: sorted, ranks } = order(rows.map(scores), metric);
   return new Map(sorted.map((row, i) => [row.id, ranks[i]]));
 }
 
