@@ -4,6 +4,12 @@
 
 ![Vesper Prime](public/vesper.webp)
 
+## Personal statistics
+
+Open **Stats** in either edition to see lifetime biomass, peak biomass per second, fastest ascension, total units hatched, highest worker tier, colony age and lifetime territory earned. Records survive ascension. Hatch totals include automatic production, and ascension times include time away. In ranked play, only devices signed into your colony can see its personal records.
+
+Older saves use the remaining activity log and current stock to estimate past records. The Stats page flags incomplete history. If the start of your current run is missing, the game starts timing your next run when you ascend.
+
 ## Single player
 
 [Open Vesper Prime on GitHub Pages](https://endogen.github.io/swarm/). Your browser saves each purchase, ascension and name change automatically. When you return, your colony earns production for the time you were away. Lifetime biomass appears alongside swarm size.
@@ -57,14 +63,20 @@ The game is available in English and German. It follows the browser's preferred 
 
 ## Compare players in multiplayer
 
-The leaderboard refreshes every five seconds while open and shows the top 50 players plus your own row. Server rank uses lifetime harvested biomass, including production while away. Spending and ascension keep that total intact. Select another metric to rank by swarm size, biomass per second, territory, energy or ascensions. Search keeps the original rank. Select another player for a side-by-side comparison including available stock, unit counts, buildings and upgrades.
+Hatch your first drone to join the leaderboard. A new browser profile creates a guest colony on its first visit. Opening the game to link a device leaves that guest out of the standings. The server stores your save and identifies your browser with a one-year HTTP-only cookie. On HTTPS or localhost, browsers with Web Locks coordinate simultaneous first visits across tabs. On browsers without Web Locks, open the game in one tab first.
 
-A new browser profile creates a colony on its first visit. The server stores the save and identifies the browser with a one-year HTTP-only cookie. All players on the same server can see names and current colony statistics. Only browsers signed into a colony can read its activity log.
+Server rank uses lifetime harvested biomass, including production while away. Spending and ascension keep that total intact. You can also rank by swarm size, biomass per second, territory, energy or ascensions. Equal scores share a place. For example, two players tied for first leave third place for the next player.
+
+- **Leaders** shows the top 50 players plus your own row. Search keeps the original ranks. Select another player to compare stock, units, buildings and upgrades. Activity logs stay private.
+- **Around me** shows up to two players on either side. The gap shows how much you need to tie the next higher score for the selected metric.
+- **24h change** compares your rank with the first standings recorded in the same UTC hour yesterday. Positive numbers mean you moved up. A dash means the server lacks a comparable snapshot for your colony.
+
+The open leaderboard refreshes every five seconds.
 
 ### Play the same ranked colony on another device
 
 1. On a device that already has the colony, open **Settings → Create code**.
-2. On the other device, open the **same multiplayer server** and choose **Settings → Enter code**. If that browser is already linked to a different colony, sign out there first.
+2. On a fresh device, open the **Direct sign-in link** shown in the dialog and choose **Enter code**. This link ends in `/?signin`, contains no code and skips guest registration. If the device already has a colony on this server, use **Settings → Enter code** instead. Sign out of any linked colony first.
 3. Enter the code and select **Sign in** within five minutes. Each code works once. Creating a new one cancels the previous one. While open, the dialog checks every five seconds and when you return to the tab. It hides used, replaced and revoked codes.
 
 If the network has reached its limit for new colonies, choose **Enter code** directly on the startup screen. You can link an existing colony without registering a new one. **Retry registration** checks whether the network can create a new colony again.
@@ -94,8 +106,8 @@ The static output goes to `dist-solo` with the project base path `/swarm/`. Serv
 - Back up the data directory with the service stopped, or use SQLite's online backup facility. Avoid removing the Docker volume when upgrading.
 - Game actions use a revision check. The server computes production and costs from elapsed server time and rejects stale or unaffordable actions. Clients cannot post a score. Guest players can create multiple colonies, up to 30 new colonies per IP per hour.
 - Sign-in accepts up to 10 attempts per IP per minute. The server stores hashes of the codes and device tokens in SQLite. Each database creates a persistent cookie namespace so independent servers on the same hostname can coexist across ports. On upgrade, the server recognizes valid original and linked cookies and issues scoped replacements automatically. A database copy keeps the same namespace. A linked session expires after one year or on sign-out.
-- Every colony's public state is held in memory. Standings are recomputed at most every two seconds, not on each purchase. Servers with more than 2,000 colonies recompute them in slices between requests, serving the previous standings meanwhile. The server compresses responses and caches fingerprinted assets for a year. A load test on one process handled 100,000 colonies with 2,000 players active at once, with a median response under 5 ms and no errors. Memory use is roughly 6 KiB per colony.
-- Stocks and lifetime harvest cap at 1e200. Structures, upgrades and ascensions cap at 100 levels. Large values use floating-point arithmetic.
+- The server keeps public colony data in memory and recomputes standings at most every two seconds. Above 2,000 ranked colonies, the server updates in batches between requests. SQLite keeps up to 25 hourly snapshots of player IDs and the six public scores for rank comparisons.
+- Spendable and lifetime biomass can grow past the former 1e200 limit. A medal marks that milestone. Previously discarded production cannot be recovered. Units and other resources still cap at 1e200. Structures, upgrades and ascensions cap at 100 levels. Floating-point rounding can hide small changes at very large values.
 
 ## Scope and credits
 
