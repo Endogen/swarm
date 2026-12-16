@@ -18,6 +18,10 @@ Use the same browser profile and URL to resume. **Clearing site data deletes you
 
 The colony earns production for the time since export. Browser preferences stay on each device. The two copies progress independently.
 
+If a backup is ahead of this device’s clock, the preview warns you. **Replace save** keeps the saved resources, shifts activity times by the clock difference and resumes production immediately. If your local clock moves backward, use **Adjust time** to resume or wait for the clock to catch up.
+
+If a local save cannot be read, **Recover your colony** lets you download the original data before you import a valid backup or confirm a reset. Canceling leaves the original data in place. Recovery checks for changes from other tabs before replacing anything.
+
 ### Start over
 
 Open **Settings → Reset save**. Check the player name in the warning. **Cancel** keeps your colony. **Delete and restart** permanently replaces the local save with a new colony named Nova, including a fresh start for lifetime biomass and ascensions. Export a backup first if you want to play the old colony again. Your browser preferences and ranked game stay intact.
@@ -61,9 +65,11 @@ A new browser profile creates a colony on its first visit. The server stores the
 
 1. On a device that already has the colony, open **Settings → Create code**.
 2. On the other device, open the **same multiplayer server** and choose **Settings → Enter code**. If that browser is already linked to a different colony, sign out there first.
-3. Enter the code and select **Sign in** within five minutes. Each code works once. Creating a new one cancels the previous one.
+3. Enter the code and select **Sign in** within five minutes. Each code works once. Creating a new one cancels the previous one. While open, the dialog checks every five seconds and when you return to the tab. It hides used, replaced and revoked codes.
 
-Keep the code private. Anyone who uses it can play and change your colony. Both devices share one save and leaderboard entry. Changes normally appear within five seconds. If an order conflicts with another device's purchase, check the refreshed prices and try again.
+If the network has reached its limit for new colonies, choose **Enter code** directly on the startup screen. You can link an existing colony without registering a new one. **Retry registration** checks whether the network can create a new colony again.
+
+Keep the code private. Anyone who uses it can play and change your colony. Both devices share one save and leaderboard entry. Changes normally appear within five seconds. If an order conflicts with another device's purchase, check the refreshed prices and try again. Settings follows remote name changes until you start editing. If another device renames the colony while you edit, **Use current name** discards your draft and loads the saved name.
 
 **Sign out** on a linked device to return to its previous colony if its original cookie is still present. **Sign out other devices** in the original browser disconnects every linked device and cancels any pending code. Keep at least one browser signed in. If all cookies expire or are cleared, there is no account recovery.
 
@@ -87,7 +93,7 @@ The static output goes to `dist-solo` with the project base path `/swarm/`. Serv
 - Put public deployments behind HTTPS and set `SECURE_COOKIE=1`. Set `TRUST_PROXY` to your trusted proxy address or subnet when applicable. Leave it unset for direct connections. Rate limits use the client IP. Behind a proxy without `TRUST_PROXY`, every player shares one limit of 600 requests per minute, enough for only about 25 players.
 - Back up the data directory with the service stopped, or use SQLite's online backup facility. Avoid removing the Docker volume when upgrading.
 - Game actions use a revision check. The server computes production and costs from elapsed server time and rejects stale or unaffordable actions. Clients cannot post a score. Guest players can create multiple colonies, up to 30 new colonies per IP per hour.
-- Sign-in accepts up to 10 attempts per IP per minute. The server stores hashes of the codes and device tokens in two new SQLite tables, created at startup. Existing browser cookies continue to work. A linked session expires after one year or on sign-out.
+- Sign-in accepts up to 10 attempts per IP per minute. The server stores hashes of the codes and device tokens in SQLite. Each database creates a persistent cookie namespace so independent servers on the same hostname can coexist across ports. On upgrade, the server recognizes valid original and linked cookies and issues scoped replacements automatically. A database copy keeps the same namespace. A linked session expires after one year or on sign-out.
 - Every colony's public state is held in memory. Standings are recomputed at most every two seconds, not on each purchase. Servers with more than 2,000 colonies recompute them in slices between requests, serving the previous standings meanwhile. The server compresses responses and caches fingerprinted assets for a year. A load test on one process handled 100,000 colonies with 2,000 players active at once, with a median response under 5 ms and no errors. Memory use is roughly 6 KiB per colony.
 - Stocks and lifetime harvest cap at 1e200. Structures, upgrades and ascensions cap at 100 levels. Large values use floating-point arithmetic.
 
