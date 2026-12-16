@@ -217,7 +217,7 @@ function UnitRow({
   const maxed = group !== "Units" && c.stock[id] >= 100;
   return (
     <div className="unit">
-      <div className={"portrait p" + item.icon}>
+      <div className="portrait">
         <Art id={id} />
       </div>
       <div className="identity">

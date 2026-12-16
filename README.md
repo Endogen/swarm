@@ -82,6 +82,6 @@ The static output goes to `dist-solo` with the project base path `/swarm/`. Serv
 
 The [shared catalog](game/catalog.ts) contains all 20 worker tiers, 11 territory tiers and starting resources from the [original Swarm Simulator data](https://github.com/Endogen/swarm/blob/52bb61d04d71d8f75884d814424097e500f7d25c/tables/src/spreadsheet/original-data.json). Both editions call meat biomass and share objectives, structures, upgrades and ascension rules. Neither edition imports classic saves.
 
-Original game by Evan Rosson and contributors. Distributed under [GPLv3](LICENSE). The new scene and texture atlas use original generated artwork. Fonts are Inter and Space Grotesk from Fontsource. Icons are from Tabler and Lucide.
+Original game by Evan Rosson and contributors. Distributed under [GPLv3](LICENSE). The scene and portraits use original generated artwork. Fonts are Inter and Space Grotesk from Fontsource. Icons are from Tabler and Lucide.
 
 See the [work log](WORKLOG.md) for changes and verification.

@@ -1,18 +1,18 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { X } from "lucide-react";
-import { icons } from "../game/catalog.ts";
 import { t } from "./i18n.ts";
 
+const resourceArt: Record<string, string> = {
+  metabolism: "meat",
+  incubation: "larva",
+};
+
 export function Art({ id }: { id: string }) {
-  const n = icons[id];
   return (
-    <span
-      aria-hidden="true"
-      className={"art art-" + n}
-      style={{
-        backgroundPosition:
-          ((n % 4) * 100) / 3 + "% " + (Math.floor(n / 4) * 100) / 3 + "%",
-      }}
+    <img
+      alt=""
+      className="art"
+      src={`${import.meta.env.BASE_URL}art/${resourceArt[id] ?? id}.webp`}
     />
   );
 }

@@ -209,7 +209,7 @@ nav button[aria-current]:after,
   font-size: 13px;
   gap: 10px;
 }
-.profile span:not(.art) {
+.profile span {
   max-width: 132px;
   text-overflow: ellipsis;
   overflow: hidden;
@@ -224,10 +224,7 @@ nav button[aria-current]:after,
   flex: none;
   width: 1em;
   height: 1em;
-  background-image: url(/brood.webp);
-  background-size: 400% 400%;
   mix-blend-mode: screen;
-  background-repeat: no-repeat;
   vertical-align: middle;
 }
 .profile .art {
@@ -462,18 +459,18 @@ footer,
   overflow: hidden;
   background: radial-gradient(at bottom left, #164151, #09111c);
 }
-.p5,
-.p9 {
+:is(#queen, #expansion, #spider, #overmind2, #overmind6) .portrait {
   background: radial-gradient(at bottom left, #491e6f, #110d23);
   border-color: #4b335e;
 }
-.p6,
-.p14 {
+:is(#swarmling, #empress, #giantspider, #overmind3, #devourer) .portrait {
   background: radial-gradient(at bottom left, #631931, #1b101b);
   border-color: #563240;
 }
 .portrait .art {
-  font-size: 77px;
+  display: block;
+  width: 100%;
+  height: 100%;
   transition: transform 0.35s;
 }
 .unit:hover .portrait .art {
@@ -1222,7 +1219,7 @@ tbody tr:hover,
   aside section {
     padding: 0 18px;
   }
-  .profile span:not(.art) {
+  .profile span {
     display: none;
   }
   .primary {
@@ -1291,9 +1288,6 @@ tbody tr:hover,
   .portrait {
     width: 70px;
     height: 70px;
-  }
-  .portrait .art {
-    font-size: 69px;
   }
 }
 @media (max-width: 760px) {
@@ -1414,9 +1408,6 @@ tbody tr:hover,
   .portrait {
     width: 54px;
     height: 54px;
-  }
-  .portrait .art {
-    font-size: 53px;
   }
   .cost {
     grid-column: 1/4;
@@ -1640,9 +1631,6 @@ tbody tr:hover,
   .portrait {
     width: 47px;
     height: 47px;
-  }
-  .portrait .art {
-    font-size: 46px;
   }
   .workshop > div + div {
     margin-inline: 13px;

@@ -4,6 +4,8 @@ HTMLDialogElement.prototype.showModal ??= function () {
   this.open = true;
 };
 import { expect, it, vi, afterEach } from "vitest";
+import { readFileSync } from "node:fs";
+import { catalog } from "../game/catalog.ts";
 import {
   act,
   render,
@@ -76,6 +78,23 @@ it("compares server players, searches without renumbering and changes rankings",
   ).toBeTruthy();
   fireEvent.change(search, { target: { value: "none" } });
   expect(await screen.findByText(/No players/)).toBeTruthy();
+});
+it("shows a distinct portrait for every unlocked workshop item", () => {
+  const c = start(0);
+  for (const { id } of catalog) c.stock[id] = 1;
+  const { container } = render(<Workshop c={c} act={vi.fn()} busy={false} />);
+  const portraits = new Set<string>();
+  for (const group of ["Units", "Structures", "Upgrades"]) {
+    press(group);
+    for (const { id } of catalog.filter((item) => item.group === group)) {
+      const image = container.querySelector(`#${id} .portrait img`);
+      const src = image?.getAttribute("src");
+      expect(src, id).toBeTruthy();
+      const data = readFileSync(`public${src}`, "base64");
+      expect(portraits.has(data), id).toBe(false);
+      portraits.add(data);
+    }
+  }
 });
 it("previews batch costs, upgrades and structures", () => {
   const action = vi.fn();
