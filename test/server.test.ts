@@ -57,6 +57,7 @@ test("separate players see the same server-calculated rankings, surviving restar
     ).status,
     200,
   );
+  await hatch(api, b.cookie, 1, 1);
   api.close();
   api = await serve(file);
   const board = await (await api.request("board", b.cookie)).json();
@@ -125,6 +126,8 @@ test("polling never creates a player, ranks are compact and names are unique", a
     ).status,
     400,
   );
+  await hatch(api, a.cookie);
+  await hatch(api, b.cookie);
   const board = await (await api.request("board", a.cookie)).json();
   assert.equal(board.total, 2);
   const session = await (await api.request("session", a.cookie)).json();
@@ -147,6 +150,9 @@ test("the board is paged, searchable and ranked by any metric on the server", as
     order: 3,
     version: 0,
   });
+  await hatch(api, first.cookie, 1, 1);
+  await hatch(api, players[1].cookie);
+  await hatch(api, players[2].cookie);
   const page = await (
     await api.request("board?metric=size&limit=2", first.cookie)
   ).json();
@@ -456,6 +462,7 @@ test("a fresh browser can link at the signup limit without adding a player", asy
       .status,
     409,
   );
+  await hatch(api, cookie);
   const login = await signin(code);
   assert.equal(login.status, 200);
   const link = login.headers.get("set-cookie")!.split(";")[0];
@@ -489,4 +496,86 @@ test("only the current issuance is visible until use, revocation or expiry", asy
   const last = await issue();
   t.mock.method(Date, "now", () => last.expires);
   assert.deepEqual(await current(), {});
+});
+
+type TestApi = Awaited<ReturnType<typeof serve>>;
+async function hatch(api: TestApi, cookie: string, order = 1, version = 0) {
+  const response = await api.request("action", cookie, {
+    type: "buy",
+    id: "drone",
+    order,
+    version,
+  });
+  assert.equal(response.status, 200);
+  return response.json();
+}
+
+test("unplayed guests stay off the board and tied scores share positions without mixing up players", async (t) => {
+  const api = await serve();
+  t.after(api.close);
+  const guests = await Promise.all(
+    Array.from({ length: 6 }, () => joinGame(api.request)),
+  );
+  const board = async (i: number) =>
+    (await api.request("board?metric=size&limit=1", guests[i].cookie)).json();
+  assert.equal((await board(0)).total, 0);
+  for (const [i, n] of [3, 3, 2, 1, 1].entries())
+    await hatch(api, guests[i].cookie, n);
+  for (const [i, position] of [1, 1, 3, 4, 4].entries()) {
+    const page = await board(i);
+    assert.equal(page.total, 5);
+    assert.equal(page.you.rank, position);
+    assert.equal(page.you.id, guests[i].player.id);
+    assert.equal(page.rows.length, 1);
+    assert.equal(
+      page.next?.size,
+      position === 1 ? undefined : page.you.size + 1,
+    );
+  }
+  const middle = await board(2);
+  assert.deepEqual(
+    middle.nearby.map((r: { rank: number }) => r.rank),
+    [1, 1, 3, 4, 4],
+  );
+  assert.equal((await board(5)).you, undefined);
+  const session = await (await api.request("session", guests[5].cookie)).json();
+  assert.equal(session.rank, 0);
+  const privateRecord = await (
+    await api.request("session", guests[0].cookie)
+  ).json();
+  assert.equal(privateRecord.colony.records.hatched, 3);
+  const publicPlayer = await (
+    await api.request("player/" + privateRecord.id, guests[1].cookie)
+  ).json();
+  assert.ok(!("records" in publicPlayer));
+});
+
+test("movement compares the selected metric with the same hour yesterday after restart", async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "history-")),
+    file = join(dir, "test.sqlite");
+  let api = await serve(file);
+  t.after(() => {
+    api.close();
+    rmSync(dir, { recursive: true });
+  });
+  const a = await joinGame(api.request),
+    b = await joinGame(api.request);
+  await hatch(api, a.cookie, 1);
+  await hatch(api, b.cookie, 2);
+  const board = async (metric = "size") =>
+    (await api.request("board?metric=" + metric, a.cookie)).json();
+  const now = Date.now();
+  let time = now + 3600000;
+  t.mock.method(Date, "now", () => time);
+  assert.equal((await board()).you.change, undefined);
+  time += 86400000;
+  api.close();
+  api = await serve(file);
+  await hatch(api, a.cookie, 3, 1);
+  const result = await board();
+  assert.equal(result.you.change, 1);
+  assert.equal(result.rows[1].change, -1);
+  assert.equal((await board("energy")).you.change, 0);
+  time += 3 * 86400000;
+  assert.equal((await board()).you.change, undefined);
 });

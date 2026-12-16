@@ -10,15 +10,11 @@ import compression from "compression";
 import helmet from "helmet";
 import { rateLimit } from "express-rate-limit";
 import { start, advance, buy, ascend, type Colony } from "../game/model.ts";
-import { stats, byMetric, metrics, type Metric } from "../game/rank.ts";
+import { withRecords } from "../game/records.ts";
+import { leaderboard, type Standings } from "./standings.ts";
+import { stats, metrics, type Metric } from "../game/rank.ts";
 import { validName } from "../game/protocol.ts";
-import type {
-  BoardPage,
-  BoardRow,
-  Player,
-  Standing,
-  Stats,
-} from "../game/protocol.ts";
+import type { Player, Standing, Stats } from "../game/protocol.ts";
 
 export type Options = {
   // How long computed standings stay valid. Purchases no longer invalidate
@@ -28,18 +24,12 @@ export type Options = {
   signupsPerHour?: number;
 };
 type Row = Standing & Stats;
-type Standings = {
-  at: number;
-  rows: Row[];
-  sorted: Partial<Record<Metric, { rows: Row[]; rank: Map<string, number> }>>;
-};
-
 function read(row: Record<string, unknown>): Player {
   return {
     id: String(row.id),
     name: String(row.name),
     version: Number(row.version),
-    colony: advance(JSON.parse(String(row.state)), Date.now()),
+    colony: advance(withRecords(JSON.parse(String(row.state))), Date.now()),
   };
 }
 function standing({
@@ -78,11 +68,6 @@ function apply(p: Player, body: Record<string, unknown>) {
 const duplicateName = (e: unknown) =>
   e instanceof Error &&
   /UNIQUE constraint failed: players\.name/.test(e.message);
-function publicRow(r: Row, rank: number): BoardRow {
-  const { id, name, harvest, size, rate, territory, energy, ascensions } = r;
-  return { id, name, rank, harvest, size, rate, territory, energy, ascensions };
-}
-
 export function openServer(file: string, options: Options = {}) {
   const refreshMs = options.refreshMs ?? 2000;
   const db = new DatabaseSync(file);
@@ -95,7 +80,7 @@ export function openServer(file: string, options: Options = {}) {
   );
   const insert = db.prepare("INSERT INTO players VALUES(?,?,?,?,?)");
 
-  const { colonies, ranked, rankOf, remember } = createRankings(db, refreshMs);
+  const { colonies, board, rankOf, remember } = createRankings(db, refreshMs);
   function register(res: Response) {
     const token = randomBytes(32).toString("hex");
     const id = randomUUID();
@@ -159,21 +144,7 @@ export function openServer(file: string, options: Options = {}) {
   app.route("/api/session").get(session).post(session);
   app.get("/api/board", (req, res) => {
     const { metric, query, limit } = boardParams(req);
-    const { rows, rank } = ranked(metric);
-    const page: BoardRow[] = [];
-    for (let i = 0; i < rows.length && page.length < limit; i++)
-      if (!query || rows[i].name.toLowerCase().includes(query))
-        page.push(publicRow(rows[i], i + 1));
-    const id = res.locals.player.id;
-    const mine = rank.get(id);
-    const body: BoardPage = {
-      metric,
-      total: rows.length,
-      leader: rows[0] && publicRow(rows[0], 1),
-      you: mine ? publicRow(rows[mine - 1], mine) : undefined,
-      rows: page,
-    };
-    res.json(body);
+    res.json(board(res.locals.player.id, metric, query, limit));
   });
   app.get("/api/player/:id", (req, res) => {
     const s = colonies.get(req.params.id);
@@ -269,7 +240,7 @@ function createRankings(db: DatabaseSync, refreshMs: number) {
   let building = false;
   function rebuild() {
     const now = Date.now();
-    const list = [...colonies.values()];
+    const list = [...colonies.values()].filter(eligible);
     if (!current || list.length <= slice) {
       current = { at: now, rows: list.map((s) => project(s, now)), sorted: {} };
       return;
@@ -292,10 +263,13 @@ function createRankings(db: DatabaseSync, refreshMs: number) {
     if (!current || needsRefresh(current)) rebuild();
     return current!;
   }
-  const ranked = (metric: Metric) => sortStandings(standings(), metric);
-  const rankOf = (id: string) => ranked("harvest").rank.get(id) ?? 0;
+  return { colonies, remember, ...leaderboard(db, standings) };
+}
 
-  return { colonies, ranked, rankOf, remember };
+function eligible(s: Standing) {
+  // A new guest has only larvae and starting biomass. Only a drone purchase
+  // can start production. Harvest survives all later spending and resets.
+  return s.harvest > 0 || s.stock.drone > 0 || s.ascensions > 0;
 }
 
 function createApp() {
@@ -333,14 +307,4 @@ function loadColonies(db: DatabaseSync) {
     );
   }
   return colonies;
-}
-
-function sortStandings(s: Standings, metric: Metric) {
-  let order = s.sorted[metric];
-  if (!order) {
-    const rows = s.rows.slice().sort(byMetric(metric));
-    order = { rows, rank: new Map(rows.map((r, i) => [r.id, i + 1])) };
-    s.sorted[metric] = order;
-  }
-  return order;
 }

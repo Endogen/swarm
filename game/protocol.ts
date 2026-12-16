@@ -10,7 +10,8 @@ export type Player = {
 // biomass; 0 means the player has not appeared in the standings yet.
 export type Session = Player & { rank: number; linked: boolean };
 export const deviceCodeLifetimeMs = 5 * 60_000;
-export type Standing = Pick<Player, "id" | "name"> & Omit<Colony, "log">;
+export type Standing = Pick<Player, "id" | "name"> &
+  Omit<Colony, "log" | "records">;
 export type Stats = {
   harvest: number;
   size: number;
@@ -19,12 +20,15 @@ export type Stats = {
   energy: number;
   ascensions: number;
 };
-export type BoardRow = Pick<Player, "id" | "name"> & Stats & { rank: number };
+export type BoardRow = Pick<Player, "id" | "name"> &
+  Stats & { rank: number; change?: number };
 export type BoardPage = {
   metric: Metric;
   total: number;
   leader?: BoardRow;
   you?: BoardRow;
+  next?: BoardRow;
+  nearby?: BoardRow[];
   rows: BoardRow[];
 };
 export type Action =
