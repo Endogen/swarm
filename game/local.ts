@@ -9,6 +9,7 @@ import {
   type LogEntry,
 } from "./model.ts";
 import { workers } from "./catalog.ts";
+import { restoreRecords } from "./legacy.ts";
 import { withRecords, type Records } from "./records.ts";
 import { validName, type Action, type Player } from "./protocol.ts";
 
@@ -111,7 +112,7 @@ export function exportSave(player: Player, now: number) {
 export function parseBackup(raw: string): Backup {
   const { format, name, colony } = JSON.parse(raw);
   if (format !== saveKey || !validColony(colony)) throw Error("corrupt");
-  return { name: validName(name), colony: withRecords(colony) };
+  return { name: validName(name), colony: restoreRecords(colony) };
 }
 export class DamagedSave extends Error {
   raw: string;
@@ -129,7 +130,7 @@ function decode(raw: string): Player {
       validName(p.name) === p.name &&
       validColony(p.colony)
     )
-      return { ...p, colony: withRecords(p.colony) };
+      return { ...p, colony: restoreRecords(p.colony) };
   } catch {
     // Invalid JSON or a missing field. Preserve the original value.
   }

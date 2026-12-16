@@ -40,7 +40,9 @@ function useLocalPlayer() {
   const current = save === "unavailable" ? undefined : save;
   const problem: Key | undefined =
     save === "unavailable" ? "solo.unavailable" : undefined;
-  return { current, setPlayer, load, problem };
+  const damaged = current instanceof DamagedSave ? current : undefined;
+  const player = current instanceof DamagedSave ? undefined : current;
+  return { current, player, damaged, setPlayer, load, problem };
 }
 
 function useCheckpoint(player: Player | undefined, at?: number) {
@@ -99,9 +101,8 @@ function actionError(e: unknown): Key {
 }
 
 export function useSolo() {
-  const { current, setPlayer, load, problem } = useLocalPlayer();
-  const damaged = current instanceof DamagedSave ? current : undefined;
-  const player = current instanceof DamagedSave ? undefined : current;
+  const { current, player, damaged, setPlayer, load, problem } =
+    useLocalPlayer();
   const { colony, ahead, unsaved } = useProduction(player);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<Key>();

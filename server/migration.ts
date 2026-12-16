@@ -1,6 +1,6 @@
 import type { DatabaseSync } from "node:sqlite";
 import { advance, limit, type Colony } from "../game/model.ts";
-import { withRecords } from "../game/records.ts";
+import { restoreRecords } from "../game/legacy.ts";
 
 // The first uncapped release wrote hourly snapshots but no deployment time.
 // Use the earliest retained evidence of that release on upgraded databases.
@@ -29,8 +29,8 @@ export function biomassCutover(db: DatabaseSync) {
 
 export function restoreColony(state: string, cutover: number) {
   const c: Colony = JSON.parse(state);
-  const restored = withRecords(c);
-  if (c.records || c.at >= cutover) return restored;
+  const restored = restoreRecords(c);
+  if (c.records) return restored;
   // Settle offline time under the old cap, then resume uncapped production.
   const settled = advance(restored, cutover);
   settled.stock.meat = Math.max(

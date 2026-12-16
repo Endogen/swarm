@@ -686,6 +686,7 @@ test("old saves share one biomass cutover across reads and restarts", async (t) 
     const c = JSON.parse(String(row.state));
     const recent = row.id === modern.player.id;
     if (!recent) delete c.records;
+    else c.at -= 1000;
     if (row.id === a.player.id) c.at -= 86400000;
     c.stock.drone = 1e200;
     c.stock.meat = c.harvest = recent ? 5e200 : 1e200;
@@ -703,7 +704,7 @@ test("old saves share one biomass cutover across reads and restarts", async (t) 
   assert.equal(board.you.rank, 2);
   assert.equal(board.you.harvest, 3e200);
   assert.equal(board.rows[2].rank, 2);
-  assert.equal(board.leader.harvest, 7e200);
+  assert.equal(board.leader.harvest, 8e200);
   for (const guest of [a, b]) {
     const { colony, rank } = await (
       await api.request("session", guest.cookie)

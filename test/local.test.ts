@@ -367,6 +367,13 @@ test("old tabs cannot roll a clock checkpoint back or overwrite another revision
     first = openSave(db, 0);
   const player = saveAction(db, first, hatch, 1000);
   checkpoint(db, player, 11000);
+  const readOnly = {
+    ...db,
+    setItem() {
+      throw Error("unnecessary write");
+    },
+  };
+  checkpoint(readOnly, player, 11000);
   checkpoint(db, player, 5000);
   assert.equal(openSave(db, 3000).colony.harvest, 30);
   const updated = saveAction(
@@ -378,4 +385,65 @@ test("old tabs cannot roll a clock checkpoint back or overwrite another revision
   assert.equal(updated.colony.harvest, 30);
   assert.throws(() => checkpoint(db, player, 21000), /stale/);
   assert.equal(openSave(db, 3000).name, "Atlas");
+});
+
+test("full legacy logs reconstruct spent drones, production peaks and subsequent hatches", () => {
+  const db = store(),
+    first = openSave(db, 0);
+  const drones = saveAction(db, first, hatch, 0);
+  const hundred = saveAction(db, drones, { ...hatch, order: 97 }, 600000);
+  const queen = saveAction(
+    db,
+    hundred,
+    { type: "buy", id: "queen", order: 1 },
+    600000,
+  );
+  const backup = JSON.parse(exportSave(queen, 610000));
+  const expected = backup.colony.records;
+  delete backup.colony.records;
+  const restored = parseBackup(JSON.stringify(backup));
+  assert.equal(restored.colony.records?.hatched, 121);
+  assert.equal(restored.colony.records?.peak, 100);
+  assert.deepEqual(restored.colony.records, expected);
+  assert.deepEqual(restored.colony.stock, backup.colony.stock);
+  backup.colony.records = { ...expected, hatched: 21, peak: 20, partial: true };
+  assert.deepEqual(
+    parseBackup(JSON.stringify(backup)).colony.records,
+    expected,
+  );
+  delete backup.colony.records;
+  backup.colony.log = backup.colony.log.slice(0, 1);
+  const partial = parseBackup(JSON.stringify(backup)).colony.records;
+  assert.equal(partial?.hatched, 121);
+  assert.equal(partial?.peak, 100);
+  backup.colony.log[0].quantity = 2;
+  backup.colony.stock.queen = 2;
+  const batch = parseBackup(JSON.stringify(backup)).colony.records;
+  assert.equal(batch?.hatched, 222);
+  assert.equal(batch?.peak, 200);
+  assert.equal(partial?.partial, true);
+  assert.equal(partial?.runStart, undefined);
+});
+
+test("legacy logs recover completed ascension times and pre-reset achievements", () => {
+  const db = store();
+  let p = saveAction(db, openSave(db, 0), hatch, 0);
+  for (const id of ["swarmling", "nexus"])
+    p = saveAction(
+      db,
+      p,
+      { type: "buy", id, order: 1 },
+      id === "swarmling" ? 300000 : 600000,
+    );
+  p = saveAction(db, p, { type: "ascend" }, 10600000);
+  const file = JSON.parse(exportSave(p, 10600000));
+  delete file.colony.records;
+  const load = () => parseBackup(JSON.stringify(file)).colony.records;
+  assert.deepEqual(load(), p.colony.records);
+  file.colony.log.pop();
+  assert.equal(load()?.hatched, 4);
+  assert.equal(load()?.peak, 3);
+  assert.equal(load()?.highest, 1);
+  assert.equal(load()?.fastest, undefined);
+  assert.equal(load()?.runStart, 10600000);
 });

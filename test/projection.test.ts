@@ -50,3 +50,15 @@ test("cold builds yield to other work and keep concurrent saves for the next ref
   assert.equal(first.rows[1].name, "Atlas");
   assert.equal((await board()).rows[1].name, "Vega");
 });
+
+test("first ascension and fractional harvest still qualify after spending all drones", async () => {
+  const entries = [
+    { ...start(0), id: "a", name: "Atlas", ascensions: 1 },
+    { ...start(0), id: "b", name: "Sol", harvest: 0.1 },
+  ];
+  const board = projections(new Map(entries.map((s) => [s.id, s])), 0);
+  assert.deepEqual(
+    (await board()).rows.map((s) => s.id),
+    ["a", "b"],
+  );
+});

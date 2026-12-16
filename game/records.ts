@@ -23,6 +23,11 @@ export function freshRecords(at: number): Records {
   };
 }
 
+const units = [...workers, ...scouts];
+export function livingUnits(stock: Stock) {
+  return units.reduce((n, x) => n + stock[x.id], 0);
+}
+
 // Legacy logs only retain 20 actions. Seed known lower bounds, never invent a
 // run duration when its beginning is missing.
 export function withRecords(c: Colony): Colony {
@@ -32,17 +37,13 @@ export function withRecords(c: Colony): Colony {
     (e) => e.id === "start" || e.id === "ascend",
   )?.time;
   const highest = workers.findLastIndex((x) => c.stock[x.id] > 0) + 1;
-  const hatched = [...workers, ...scouts].reduce(
-    (n, x) => n + c.stock[x.id],
-    0,
-  );
   return {
     ...c,
     records: {
       started: oldest,
       runStart,
       highest,
-      hatched,
+      hatched: livingUnits(c.stock),
       territory: c.stock.territory,
       peak: biomassRate(c),
       partial: true,
