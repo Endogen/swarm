@@ -89,6 +89,12 @@ test("backups reject forged or impossible project states and preserve offline pr
     { world: "orbit" },
     { emblem: true },
     { harvest: 0 },
+    { projects: null },
+    { projects: { active: null, elapsed: [] } },
+    { projects: { active: null, elapsed: "" } },
+    { projects: { active: null, elapsed: null } },
+    { projects: { active: null, elapsed: { hive: 1.5 } } },
+    { projects: { active: null, elapsed: { hive: "1" } } },
     { projects: { active: "bad", elapsed: {} } },
     { projects: { active: null, elapsed: { junk: 0 } } },
     { projects: { active: "hive", elapsed: { hive: 1800000 } } },
@@ -132,4 +138,39 @@ test("permanent titles unlock at each lifetime milestone", () => {
   const active = command(c, hive);
   assert.throws(() => command(active, hive));
   assert.throws(() => command(c, { type: "project", id: null }));
+});
+test("all four projects finish on schedule and equipped cosmetics round trip without production bonuses", () => {
+  let c = mature();
+  c.stock.drone = 1e200;
+  for (const [id, ms] of [
+    ["hive", 1800000],
+    ["orbit", 7200000],
+    ["stellar", 28800000],
+    ["galactic", 86400000],
+  ] as const) {
+    const active = command(c, { type: "project", id });
+    assert.equal(earnedTitle(advance(active, c.at + ms - 1), id), false);
+    const free = advance(c, c.at + ms);
+    const done = advance(active, c.at + ms);
+    assert.equal(earnedTitle(done, id), true);
+    assert.equal(done.harvest, free.harvest);
+    assert.equal(done.projects?.active, null);
+    assert.equal(done.stock.meat, c.stock.meat + (ms / 1000) * 1e200 * 0.75);
+    const titled = command(done, { type: "title", id });
+    c =
+      id === "orbit"
+        ? command(titled, { type: "emblem", enabled: true })
+        : command(titled, { type: "world", id });
+    assert.deepEqual(production(c), production(free));
+  }
+  const raw = exportSave(
+    { id: "s", name: "Nacre", colony: c, version: 1 },
+    c.at,
+  );
+  assert.deepEqual(parseBackup(raw).colony, c);
+  assert.throws(() => command(c, { type: "world", id: "orbit" }));
+  assert.throws(() => command(c, { type: "emblem", enabled: "false" }));
+  assert.throws(() => command(c, { type: "world", id: ["galactic"] }));
+  assert.throws(() => command(c, { type: "title", id: ["pioneer"] }));
+  assert.throws(() => command(c, { type: "unlock" }));
 });

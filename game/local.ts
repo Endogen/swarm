@@ -196,6 +196,12 @@ export function saveAction(
     action.type === "adjust"
       ? resume(player.colony, now)
       : advance(player.colony, now);
+  if (action.type !== "adjust") applyAction(player, action);
+  player.version++;
+  return write(store, player);
+}
+
+function applyAction(player: Player, action: Action) {
   switch (action.type) {
     case "buy":
       player.colony = buy(player.colony, action.id, action.order);
@@ -206,11 +212,7 @@ export function saveAction(
     case "rename":
       player.name = validName(action.name);
       break;
-    case "adjust":
-      break;
     default:
       player.colony = command(player.colony, action);
   }
-  player.version++;
-  return write(store, player);
 }

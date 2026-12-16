@@ -157,9 +157,9 @@ function credit(
   }
   const prior = progress(c, id),
     remaining = durations[id] - prior;
-  const elapsed = Math.min(remaining, now - c.at);
-  const funded =
-    elapsed === now - c.at ? earned : cascade(c, elapsed / 1000).earned;
+  const span = now - c.at;
+  const elapsed = Math.min(remaining, span);
+  const funded = elapsed === span ? earned : cascade(c, elapsed / 1000).earned;
   stock.meat += earned - funded * share;
   return {
     projects: {

@@ -37,7 +37,7 @@ export const titles: Title[] = [
   ...(Object.keys(milestones) as (keyof typeof milestones)[]),
   ...projects,
 ];
-function isProject(id: unknown): id is Project {
+export function isProject(id: unknown): id is Project {
   return typeof id === "string" && Object.hasOwn(durations, id);
 }
 export function earnedTitle(c: Colony, id: unknown): id is Title {
@@ -61,8 +61,19 @@ function fund(c: Colony, id: unknown) {
   if (c.harvest < threshold) throw Error("Project unavailable");
   if (id !== null && (!isProject(id) || complete(c, id)))
     throw Error("Project unavailable");
-  if ((c.projects?.active ?? null) === id) throw Error("Project unavailable");
-  return { ...c, projects: { active: id, elapsed: c.projects?.elapsed ?? {} } };
+  const funding = c.projects ?? { active: null, elapsed: {} };
+  if (funding.active === id) throw Error("Project unavailable");
+  return { ...c, projects: { ...funding, active: id } };
+}
+
+function selectReward<T>(
+  c: Colony,
+  id: unknown,
+  available: (c: Colony, id: unknown) => id is T,
+) {
+  if (id === null) return undefined;
+  if (!available(c, id)) throw Error("Reward unavailable");
+  return id;
 }
 
 // Ranked requests can only select a reward or change funding. Completion
@@ -76,13 +87,9 @@ export function command(
     case "project":
       return fund(c, id);
     case "world":
-      if (id === null || unlockedWorld(c, id))
-        return { ...c, world: id ?? undefined };
-      break;
+      return { ...c, world: selectReward(c, id, unlockedWorld) };
     case "title":
-      if (id === null || earnedTitle(c, id))
-        return { ...c, title: id ?? undefined };
-      break;
+      return { ...c, title: selectReward(c, id, earnedTitle) };
     case "emblem":
       if (typeof enabled === "boolean" && complete(c, "orbit"))
         return { ...c, emblem: enabled };

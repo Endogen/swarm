@@ -1,3 +1,4 @@
+import type { ProjectAction } from "./projects.ts";
 import type { Colony, Order } from "./model.ts";
 import type { Metric } from "./rank.ts";
 export type Player = {
@@ -32,7 +33,6 @@ export type BoardPage = {
   nearby?: BoardRow[];
   rows: BoardRow[];
 };
-import type { ProjectAction } from "./projects.ts";
 export type Action =
   | ProjectAction
   | { type: "buy"; id: string; order: Order }
