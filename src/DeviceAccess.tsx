@@ -1,8 +1,15 @@
-import { useEffect, useState } from "react";
-import { KeyRound, LogIn, LogOut } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import {
+  CircleAlert,
+  KeyRound,
+  LogIn,
+  LogOut,
+  ShieldCheck,
+} from "lucide-react";
 import { deviceCodeLifetimeMs } from "../game/protocol.ts";
 import { request, RequestError } from "./session.ts";
-import { t } from "./i18n.ts";
+import { rich, t } from "./i18n.ts";
+import { Modal } from "./common.tsx";
 import type { Key } from "./locales/en.ts";
 
 type Operation = "code" | "signin" | "signout" | "revoke";
@@ -51,45 +58,81 @@ function useDevices(playerId: string) {
 
 type Props = { playerId: string; linked: boolean; busy: boolean };
 
+type DeviceState = ReturnType<typeof useDevices>;
+
 function SignIn({
-  submit,
-  cancel,
+  devices,
   disabled,
 }: {
-  submit: (code: string) => void;
-  cancel: () => void;
+  devices: DeviceState;
   disabled: boolean;
 }) {
+  const { show, run, error, pending } = devices;
+  const input = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    input.current?.focus();
+  }, []);
+  const cancel = () => {
+    if (!pending) show();
+  };
   return (
-    <form
-      className="savePreview"
-      onSubmit={(event) => {
-        event.preventDefault();
-        submit(String(new FormData(event.currentTarget).get("code")));
-      }}
-    >
-      <label htmlFor="device-code">{t("device.label")}</label>
-      <input
-        id="device-code"
-        name="code"
-        autoFocus
-        autoComplete="one-time-code"
-        spellCheck={false}
-        autoCapitalize="characters"
-        required
-        maxLength={32}
-        placeholder="XXXX-XXXX-XXXX"
-      />
-      <p>{t("device.enterHint")}</p>
-      <div className="saveButtons">
-        <button type="button" disabled={disabled} onClick={cancel}>
-          {t("backup.cancel")}
-        </button>
-        <button type="submit" className="primary" disabled={disabled}>
-          {t("device.signin")}
-        </button>
-      </div>
-    </form>
+    <Modal title={t("device.title")} close={cancel}>
+      <form
+        className="deviceSignIn"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void run(
+            "signin",
+            String(new FormData(event.currentTarget).get("code")),
+          );
+        }}
+      >
+        <p id="device-hint">
+          {rich("device.enterHint", {
+            path: (
+              <b>
+                {t("header.settings")} → {t("device.create")}
+              </b>
+            ),
+          })}
+        </p>
+        <label htmlFor="device-code">{t("device.label")}</label>
+        <input
+          ref={input}
+          id="device-code"
+          name="code"
+          aria-invalid={error === "device.invalid"}
+          aria-describedby={error ? "device-hint device-error" : "device-hint"}
+          onChange={() => show("enter")}
+          readOnly={pending}
+          autoComplete="one-time-code"
+          spellCheck={false}
+          autoCapitalize="characters"
+          required
+          maxLength={32}
+          placeholder="XXXX-XXXX-XXXX"
+        />
+        {error && (
+          <p id="device-error" role="alert">
+            <CircleAlert aria-hidden="true" />
+            {t(error)}
+          </p>
+        )}
+        <p className="deviceNote">
+          <ShieldCheck aria-hidden="true" />
+          {t("device.keep")}
+        </p>
+        <div className="deviceButtons">
+          <button type="button" disabled={pending} onClick={cancel}>
+            {t("backup.cancel")}
+          </button>
+          <button type="submit" className="primary" disabled={disabled}>
+            <LogIn aria-hidden="true" />
+            {t("device.signin")}
+          </button>
+        </div>
+      </form>
+    </Modal>
   );
 }
 
@@ -100,7 +143,7 @@ function DeviceActions({
 }: {
   linked: boolean;
   disabled: boolean;
-  devices: ReturnType<typeof useDevices>;
+  devices: DeviceState;
 }) {
   const { code, run, show, panel } = devices;
   return (
@@ -151,16 +194,10 @@ export function DeviceAccess({ playerId, linked, busy }: Props) {
   return (
     <div className="saveTransfer devices">
       <h3 className="preferences">{t("device.title")}</h3>
-      {panel === "enter" ? (
-        <SignIn
-          disabled={disabled}
-          submit={(value) => run("signin", value)}
-          cancel={cancel}
-        />
-      ) : panel === "confirm" ? (
-        <div className="savePreview">
+      {panel === "confirm" ? (
+        <>
           <p>{t(linked ? "device.leave" : "device.revokeHint")}</p>
-          <div className="saveButtons">
+          <div className="deviceButtons">
             <button autoFocus disabled={disabled} onClick={cancel}>
               {t("backup.cancel")}
             </button>
@@ -172,11 +209,15 @@ export function DeviceAccess({ playerId, linked, busy }: Props) {
               {t("device.confirm")}
             </button>
           </div>
-        </div>
+        </>
       ) : (
         <DeviceActions linked={linked} disabled={disabled} devices={devices} />
       )}
-      {error && <p role="alert">{t(error)}</p>}
+      {panel === "enter" ? (
+        <SignIn devices={devices} disabled={disabled} />
+      ) : (
+        error && <p role="alert">{t(error)}</p>
+      )}
     </div>
   );
 }

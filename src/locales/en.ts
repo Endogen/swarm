@@ -145,7 +145,8 @@ export const en = {
   "device.secret":
     "Use once within 5 minutes. Anyone with this code can control your colony. A new code replaces this one.",
   "device.enterHint":
-    "On your other device, open this server and choose Settings → Create code. Signing out here restores your previous colony.",
+    "On your other device, open this server and choose {path}.",
+  "device.keep": "Sign out to return to this colony.",
   "device.signin": "Sign in",
   "device.signout": "Sign out",
   "device.leave":
@@ -155,8 +156,7 @@ export const en = {
     "Sign out all other devices and cancel any unused code? This browser stays signed in.",
   "device.confirm": "Confirm sign-out",
   "device.revoked": "Other devices signed out. Unused codes canceled.",
-  "device.invalid":
-    "This code is invalid or expired. Create a new code on your other device.",
+  "device.invalid": "Code invalid or expired. Try a new code.",
   "settings.preferences": "Preferences · apply immediately",
   "settings.language": "Language",
   "settings.sound": "Sound effects",

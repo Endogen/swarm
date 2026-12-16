@@ -147,7 +147,8 @@ export const de: Record<Key, string> = {
   "device.secret":
     "Einmalig für 5 Minuten gültig. Wer den Code hat, kann deine Kolonie steuern. Ein neuer Code ersetzt diesen.",
   "device.enterHint":
-    "Öffne diesen Server auf dem anderen Gerät und wähle Einstellungen → Code erstellen. Wenn du dich hier abmeldest, kehrst du zur bisherigen Kolonie zurück.",
+    "Öffne diesen Server auf dem anderen Gerät und wähle {path}.",
+  "device.keep": "Melde dich ab, um zu dieser Kolonie zurückzukehren.",
   "device.signin": "Anmelden",
   "device.signout": "Abmelden",
   "device.leave":
@@ -158,8 +159,7 @@ export const de: Record<Key, string> = {
   "device.confirm": "Abmelden bestätigen",
   "device.revoked":
     "Andere Geräte wurden abgemeldet. Ungenutzte Codes sind gesperrt.",
-  "device.invalid":
-    "Dieser Code ist ungültig oder abgelaufen. Erstelle auf deinem anderen Gerät einen neuen Code.",
+  "device.invalid": "Code ungültig oder abgelaufen. Verwende einen neuen Code.",
   "settings.preferences": "Optionen · gelten sofort",
   "settings.language": "Sprache",
   "settings.sound": "Soundeffekte",

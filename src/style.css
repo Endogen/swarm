@@ -1721,3 +1721,94 @@ tbody tr:hover,
 .devices .revoke:hover {
   color: var(--text);
 }
+dialog:has(> section > .deviceSignIn) {
+  width: min(92%, 420px);
+}
+dialog:has(> section > .deviceSignIn) .dialogTitle {
+  margin-bottom: 6px;
+}
+dialog:has(> section > .deviceSignIn) h2 {
+  font-size: clamp(20px, 6vw, 24px);
+}
+.deviceSignIn b {
+  white-space: nowrap;
+  color: var(--text);
+  font-weight: 550;
+}
+.deviceSignIn p {
+  text-wrap: pretty;
+}
+.deviceSignIn label {
+  display: block;
+  margin-top: 20px;
+  font-weight: 550;
+}
+.deviceSignIn input[name] {
+  font:
+    600 clamp(18px, 5vw, 22px) ui-monospace,
+    monospace;
+  text-align: center;
+  text-transform: uppercase;
+  letter-spacing: 0.075em;
+  padding: 14px 6px;
+}
+.deviceSignIn input::placeholder {
+  color: #78889c;
+}
+.deviceSignIn input:focus {
+  outline: 0;
+  border-color: var(--mint);
+  box-shadow: 0 0 0 3px #63f2cc1a;
+}
+.deviceSignIn input[aria-invalid="true"] {
+  border-color: #ff9997;
+  box-shadow: 0 0 0 3px #ff999716;
+}
+.deviceSignIn [role="alert"],
+.deviceSignIn .deviceNote {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.deviceSignIn [role="alert"] {
+  background: none;
+  padding: 0;
+  border-radius: 0;
+  color: #ffaaa8;
+  margin: 9px 0;
+}
+.deviceSignIn p svg {
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+}
+.deviceSignIn p.deviceNote {
+  margin-top: 16px;
+}
+.deviceNote svg {
+  color: var(--mint);
+}
+.deviceButtons {
+  margin-top: 22px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
+  gap: 12px;
+}
+.deviceButtons button {
+  min-width: 0;
+  min-height: 44px;
+  padding: 10px 6px;
+}
+.deviceButtons button:not(.primary) {
+  color: #d5deeb;
+  background: #1b2532;
+  border: 1px solid #354354;
+  border-radius: 9px;
+}
+.deviceButtons button:not(.primary):hover:not(:disabled) {
+  background: #243243;
+  border-color: #556b83;
+  color: var(--text);
+}

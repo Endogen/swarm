@@ -3,6 +3,9 @@
 HTMLDialogElement.prototype.showModal ??= function () {
   this.open = true;
 };
+HTMLDialogElement.prototype.close ??= function () {
+  this.open = false;
+};
 import { expect, it, vi, afterEach } from "vitest";
 import { readFileSync } from "node:fs";
 import { catalog, resources } from "../game/catalog.ts";
@@ -790,6 +793,62 @@ it("creates a private code in ranked settings and confirms revocation", async ()
   );
 });
 
+it("returns from code entry to the unfinished settings without signing in", async () => {
+  const fetch = openDevices();
+  await screen.findByText("Vesper Prime");
+  press("Settings");
+  fireEvent.change(screen.getByLabelText("Player name"), {
+    target: { value: "Andromeda" },
+  });
+  press("Enter code");
+  const dialog = within(
+    screen.getByRole("dialog", { name: "Cross-device sign-in" }),
+  );
+  const input = dialog.getByLabelText("One-time code");
+  expect(document.activeElement).toBe(input);
+  fireEvent.change(input, { target: { value: "ABCD" } });
+  press("Cancel");
+  expect(screen.queryByLabelText("One-time code")).toBeNull();
+  expect(screen.getByDisplayValue("Andromeda")).toBeTruthy();
+  press("Enter code");
+  expect(screen.getByDisplayValue("")).toBe(
+    screen.getByLabelText("One-time code"),
+  );
+  const entry = () =>
+    screen.getByRole("dialog", { name: "Cross-device sign-in" });
+  fireEvent(entry(), new Event("cancel", { cancelable: true }));
+  expect(screen.queryByLabelText("One-time code")).toBeNull();
+  press("Enter code");
+  fireEvent.click(entry());
+  expect(screen.getByDisplayValue("Andromeda")).toBeTruthy();
+  expect(fetch).toHaveBeenCalledTimes(1);
+});
+
+it("keeps the device dialog open while the server checks a code", async () => {
+  const fetch = openDevices();
+  await screen.findByText("Vesper Prime");
+  press("Settings");
+  press("Enter code");
+  const { delayed, resolve } = delayedResponse();
+  fetch.mockReturnValueOnce(delayed);
+  const field = screen.getByLabelText("One-time code");
+  fireEvent.change(field, { target: { value: "ABCD" } });
+  press("Sign in");
+  const dialog = screen.getByRole("dialog", { name: "Cross-device sign-in" });
+  fireEvent(dialog, new Event("cancel", { cancelable: true }));
+  expect(field.hasAttribute("readonly")).toBe(true);
+  expect(
+    screen.getByRole("button", { name: "Cancel" }).hasAttribute("disabled"),
+  ).toBe(true);
+  await act(async () => resolve(new Response(null, { status: 429 })));
+  expect(within(dialog).getByRole("alert").textContent).toContain(
+    "Too many requests",
+  );
+  expect(field.getAttribute("aria-invalid")).toBe("false");
+  press("Cancel");
+  expect(screen.getByText("Enter code")).toBeTruthy();
+});
+
 it("keeps the colony on a bad code and reconnects only after successful sign-in", async () => {
   const reload = vi.fn();
   vi.stubGlobal("location", { reload });
@@ -805,7 +864,13 @@ it("keeps the colony on a bad code and reconnects only after successful sign-in"
     "invalid or expired",
   );
   expect(reload).not.toHaveBeenCalled();
+  expect(input.getAttribute("aria-invalid")).toBe("true");
+  expect(input.getAttribute("aria-describedby")).toContain(
+    screen.getByRole("alert").id,
+  );
   fireEvent.change(input, { target: { value: "DEAD-BEEF-C0DE" } });
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(input.getAttribute("aria-invalid")).not.toBe("true");
   press("Sign in");
   await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
   expect(fetch).toHaveBeenLastCalledWith(
