@@ -32,6 +32,15 @@ export const de: Record<Key, string> = {
     "Dein Spielstand konnte nicht gelesen werden. Die ursprünglichen Daten sind noch in diesem Browser.",
   "solo.writeError":
     "Änderung nicht gespeichert. Prüfe den Browserspeicher und versuche es erneut.",
+  "solo.clock":
+    "Dieser Spielstand liegt in der Zukunft. Passe die Protokollzeiten an, damit die Produktion sofort weiterläuft, oder warte, bis die Gerätezeit aufholt.",
+  "solo.adjust": "Zeit anpassen",
+  "solo.recover": "Kolonie wiederherstellen",
+  "backup.original": "Originaldaten herunterladen",
+  "backup.future":
+    "Die Uhrzeit dieser Sicherung liegt vor der Gerätezeit. Beim Import bleiben deine Ressourcen erhalten. Die Zeiten im Protokoll werden angepasst und die Produktion läuft sofort weiter.",
+  "reset.damaged":
+    "Der unlesbare Spielstand wird endgültig gelöscht und eine neue Kolonie gestartet. Lade zuerst die Originaldaten herunter, wenn du sie behalten möchtest.",
   "backup.title": "Spielstand sichern",
   "backup.export": "Spielstand exportieren",
   "backup.import": "Spielstand importieren",

@@ -1848,7 +1848,11 @@ dialog:has(> section > .deviceSignIn) h2 {
   margin-top: 12px;
   min-height: 42px;
 }
+.clockNotice button,
 .rename [role="alert"] button {
   text-decoration: underline;
   color: inherit;
+}
+.savePreview .clockWarning {
+  color: #ffcd8b;
 }

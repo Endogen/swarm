@@ -278,7 +278,7 @@ function ResetSave({
   onReset,
 }: {
   game: Game;
-  name: string;
+  name?: string;
   onReset: () => void;
 }) {
   const [confirm, setConfirm] = useState(false);
@@ -287,7 +287,9 @@ function ResetSave({
     <div className="resetSave">
       {confirm ? (
         <>
-          <p id="reset-warning">{t("reset.warning", { name })}</p>
+          <p id="reset-warning">
+            {name ? t("reset.warning", { name }) : t("reset.damaged")}
+          </p>
           <div className="saveButtons">
             <button
               autoFocus
@@ -466,6 +468,29 @@ export function App() {
         </section>
       </main>
     );
+  if (solo && "damaged" in game && game.damaged)
+    return (
+      <main className="startup">
+        <section className="panel" key={game.damaged.raw}>
+          <SwarmMark />
+          <h1>{t("solo.recover")}</h1>
+          <p>{t("solo.corrupt")}</p>
+          {error && <div role="alert">{error}</div>}
+          <SaveTransfer
+            player={game.damaged}
+            busy={busy}
+            restore={game.restore}
+          />
+          <ResetSave
+            game={game}
+            onReset={() => {
+              go("Colony");
+              close();
+            }}
+          />
+        </section>
+      </main>
+    );
   if (!player || !c)
     return (
       <div className="loading">
@@ -483,6 +508,14 @@ export function App() {
       />
       <main className="wrap">
         <Alerts offline={offline} error={modal ? "" : error} clear={clear} />
+        {solo && "adjust" in game && game.adjust && (
+          <div role="alert" className="clockNotice">
+            {t("solo.clock")}{" "}
+            <button disabled={busy} onClick={game.adjust}>
+              {t("solo.adjust")}
+            </button>
+          </div>
+        )}
         <Content
           key={player.id}
           {...{ page, me, controls, motion, rank, go, guide }}

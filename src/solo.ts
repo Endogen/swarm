@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import {
+  DamagedSave,
   openSave,
   saveAction,
   saveKey,
@@ -19,19 +20,12 @@ async function locked(operation: () => Player) {
 }
 
 function useLocalPlayer() {
-  const [player, setPlayer] = useState<Player>();
-  const [problem, setProblem] = useState<Key>();
+  const [save, setPlayer] = useState<Player | DamagedSave | "unavailable">();
   async function load() {
     try {
-      const current = await locked(() => openSave(localStorage, Date.now()));
-      setPlayer(current);
-      setProblem(undefined);
+      setPlayer(await locked(() => openSave(localStorage, Date.now())));
     } catch (e) {
-      setProblem(
-        e instanceof Error && e.message === "corrupt"
-          ? "solo.corrupt"
-          : "solo.unavailable",
-      );
+      setPlayer(e instanceof DamagedSave ? e : "unavailable");
     }
   }
   useEffect(() => {
@@ -42,7 +36,10 @@ function useLocalPlayer() {
     window.addEventListener("storage", changed);
     return () => window.removeEventListener("storage", changed);
   }, []);
-  return { player: problem ? undefined : player, setPlayer, load, problem };
+  const current = save === "unavailable" ? undefined : save;
+  const problem: Key | undefined =
+    save === "unavailable" ? "solo.unavailable" : undefined;
+  return { current, setPlayer, load, problem };
 }
 
 function useProduction(player?: Player) {
@@ -68,19 +65,21 @@ function actionError(e: unknown): Key {
 }
 
 export function useSolo() {
-  const { player, setPlayer, load, problem } = useLocalPlayer();
+  const { current, setPlayer, load, problem } = useLocalPlayer();
+  const damaged = current instanceof DamagedSave ? current : undefined;
+  const player = current instanceof DamagedSave ? undefined : current;
   const colony = useProduction(player);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<Key>();
   const clear = () => setError(undefined);
   async function send(action: LocalAction) {
-    if (!player) return false;
+    if (!current) return false;
     setBusy(true);
     clear();
     try {
       setPlayer(
         await locked(() =>
-          saveAction(localStorage, player, action, Date.now()),
+          saveAction(localStorage, current, action, Date.now()),
         ),
       );
       return true;
@@ -94,9 +93,14 @@ export function useSolo() {
   }
   return {
     player,
+    damaged,
     colony,
     send,
     restore: (backup: Backup) => send({ type: "restore", backup }),
+    adjust:
+      player && player.colony.at > Date.now()
+        ? () => send({ type: "adjust" })
+        : undefined,
     reset: () => send({ type: "reset" }),
     busy,
     problem,

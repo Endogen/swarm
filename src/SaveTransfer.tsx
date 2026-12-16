@@ -1,18 +1,24 @@
 import { useRef, useState } from "react";
 import { Download, Upload } from "lucide-react";
-import { exportSave, parseBackup, type Backup } from "../game/local.ts";
+import {
+  DamagedSave,
+  exportSave,
+  parseBackup,
+  type Backup,
+} from "../game/local.ts";
 import type { Player } from "../game/protocol.ts";
 import { format } from "../game/rank.ts";
 import { language, t } from "./i18n.ts";
 
-function download(player: Player) {
+function download(player: Player | DamagedSave) {
   const now = Date.now();
   const stamp = new Date(now).toISOString().slice(0, 19).replaceAll(":", "-");
   const link = document.createElement("a");
-  link.download = `swarm-${player.name}-${stamp}.json`;
+  const damaged = player instanceof DamagedSave;
+  link.download = `swarm-${damaged ? "original" : player.name}-${stamp}.json`;
   link.href =
     "data:application/json;charset=utf-8," +
-    encodeURIComponent(exportSave(player, now));
+    encodeURIComponent(damaged ? player.raw : exportSave(player, now));
   link.click();
 }
 
@@ -35,6 +41,9 @@ function Preview({ backup }: { backup: Backup }) {
         <br />
         {t("metric.ascensions")} · {colony.ascensions}
       </p>
+      {colony.at > Date.now() && (
+        <p className="clockWarning">{t("backup.future")}</p>
+      )}
       {t("backup.warning")}
     </div>
   );
@@ -57,10 +66,10 @@ function useBackupFile() {
 }
 
 type Props = {
-  player: Player;
+  player: Player | DamagedSave;
   busy: boolean;
   restore: (backup: Backup) => Promise<boolean>;
-  onRestored: () => void;
+  onRestored?: () => void;
 };
 
 export function SaveTransfer({ player, busy, restore, onRestored }: Props) {
@@ -92,7 +101,7 @@ export function SaveTransfer({ player, busy, restore, onRestored }: Props) {
               className="primary"
               disabled={busy}
               onClick={async () => {
-                if (await restore(selection)) onRestored();
+                if (await restore(selection)) onRestored?.();
               }}
             >
               {t("backup.replace")}
@@ -103,7 +112,11 @@ export function SaveTransfer({ player, busy, restore, onRestored }: Props) {
         <div className="saveButtons">
           <button disabled={disabled} onClick={() => download(player)}>
             <Download />
-            {t("backup.export")}
+            {t(
+              player instanceof DamagedSave
+                ? "backup.original"
+                : "backup.export",
+            )}
           </button>
           <button disabled={disabled} onClick={() => input.current?.click()}>
             <Upload />

@@ -13,7 +13,10 @@ import { validName, type Action, type Player } from "./protocol.ts";
 export const saveKey = "swarm.vesper.solo.v1";
 export type Backup = Pick<Player, "name" | "colony">;
 export type LocalAction =
-  Action | { type: "restore"; backup: Backup } | { type: "reset" };
+  | Action
+  | { type: "restore"; backup: Backup }
+  | { type: "reset" }
+  | { type: "adjust" };
 type Store = Pick<Storage, "getItem" | "setItem">;
 const stockKeys = Object.keys(start(0).stock);
 const levels = catalog.filter((item) => item.group !== "Units");
@@ -49,6 +52,21 @@ function validColony(c: Colony) {
     c.log.every((entry) => validEntry(entry, c.at))
   );
 }
+// Keep accumulated resources when a backup or a corrected local clock
+// puts the save ahead of this device. Move the log by the same interval.
+function resume(c: Colony, now: number): Colony {
+  if (c.at <= now) return advance(c, now);
+  const offset = c.at - now;
+  return {
+    ...c,
+    at: now,
+    log: c.log.map((entry) => ({
+      ...entry,
+      time: Math.max(0, entry.time - offset),
+    })),
+  };
+}
+
 export function exportSave(player: Player, now: number) {
   return JSON.stringify({
     format: saveKey,
@@ -60,6 +78,13 @@ export function parseBackup(raw: string): Backup {
   const { format, name, colony } = JSON.parse(raw);
   if (format !== saveKey || !validColony(colony)) throw Error("corrupt");
   return { name: validName(name), colony };
+}
+export class DamagedSave extends Error {
+  raw: string;
+  constructor(raw: string) {
+    super("corrupt");
+    this.raw = raw;
+  }
 }
 function decode(raw: string): Player {
   try {
@@ -74,7 +99,7 @@ function decode(raw: string): Player {
   } catch {
     // Invalid JSON or a missing field. Preserve the original value.
   }
-  throw Error("corrupt");
+  throw new DamagedSave(raw);
 }
 function write(store: Store, player: Player) {
   store.setItem(saveKey, JSON.stringify(player));
@@ -90,7 +115,7 @@ function newSave(
     id: crypto.randomUUID(),
     version: 0,
     name: backup.name,
-    colony: advance(backup.colony, now),
+    colony: resume(backup.colony, now),
   });
 }
 export function openSave(store: Store, now: number): Player {
@@ -99,8 +124,12 @@ export function openSave(store: Store, now: number): Player {
   const player = decode(raw);
   return { ...player, colony: advance(player.colony, now) };
 }
-function currentSave(store: Store, shown: Player) {
+function currentSave(store: Store, shown: Player | DamagedSave) {
   const raw = store.getItem(saveKey);
+  if (shown instanceof DamagedSave) {
+    if (raw !== shown.raw) throw Error("stale");
+    return;
+  }
   const player = raw === null ? undefined : decode(raw);
   if (!player || player.id !== shown.id || player.version !== shown.version)
     throw Error("stale");
@@ -108,7 +137,7 @@ function currentSave(store: Store, shown: Player) {
 }
 export function saveAction(
   store: Store,
-  shown: Player,
+  shown: Player | DamagedSave,
   action: LocalAction,
   now: number,
 ) {
@@ -116,7 +145,11 @@ export function saveAction(
   if (action.type === "reset") return newSave(store, now);
   if (action.type === "restore") return newSave(store, now, action.backup);
 
-  player.colony = advance(player.colony, now);
+  if (!player) throw Error("corrupt");
+  player.colony =
+    action.type === "adjust"
+      ? resume(player.colony, now)
+      : advance(player.colony, now);
   switch (action.type) {
     case "buy":
       player.colony = buy(player.colony, action.id, action.order);

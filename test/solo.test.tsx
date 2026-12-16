@@ -9,6 +9,7 @@ import {
 } from "@testing-library/react";
 import { App } from "../src/App.tsx";
 import { exportSave, saveKey } from "../game/local.ts";
+import { start } from "../game/model.ts";
 import { setLanguage } from "../src/i18n.ts";
 
 vi.mock("../src/edition.ts", () => ({ solo: true }));
@@ -339,4 +340,102 @@ it("keeps the existing game and settings open if reset fails", async () => {
   );
   expect(localStorage.getItem(saveKey)).toBe(original);
   expect(screen.getByText("Cancel")).toBeTruthy();
+});
+
+function recoveryFile(at = Date.now()) {
+  return exportSave(
+    { id: "old", version: 0, name: "Vega", colony: start(at) },
+    at,
+  );
+}
+
+it("downloads the damaged data and restores a valid backup only after confirmation", async () => {
+  const raw = "broken { & +";
+  localStorage.setItem(saveKey, raw);
+  let downloaded = "";
+  vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (
+    this: HTMLAnchorElement,
+  ) {
+    downloaded = decodeURIComponent(this.href.split(",")[1]);
+  });
+  const view = render(<App />);
+  await screen.findByText(/could not be read/);
+  press("Download original data");
+  expect(downloaded).toBe(raw);
+  chooseFile(recoveryFile());
+  await screen.findByText("Vega");
+  press("Cancel");
+  expect(localStorage.getItem(saveKey)).toBe(raw);
+  chooseFile(recoveryFile());
+  await screen.findByText("Replace save");
+  press("Replace save");
+  await screen.findByText("Vesper Prime");
+  view.unmount();
+  render(<App />);
+  await screen.findByText("Vega");
+});
+
+it("allows a confirmed reset of unreadable data and preserves it on failure", async () => {
+  localStorage.setItem(saveKey, "");
+  render(<App />);
+  await screen.findByText(/could not be read/);
+  press("Reset save");
+  press("Cancel");
+  expect(localStorage.getItem(saveKey)).toBe("");
+  press("Reset save");
+  vi.spyOn(Storage.prototype, "setItem").mockImplementationOnce(() => {
+    throw Error("full");
+  });
+  press("Delete and restart");
+  await screen.findByText(/Could not save your change/);
+  expect(localStorage.getItem(saveKey)).toBe("");
+  press("Delete and restart");
+  await screen.findByText("Nova");
+});
+
+it("refuses recovery when another tab has repaired the save", async () => {
+  localStorage.setItem(saveKey, "broken");
+  render(<App />);
+  await screen.findByText(/could not be read/);
+  chooseFile(recoveryFile());
+  await screen.findByText("Replace save");
+  const repaired = JSON.stringify({
+    name: "Lyra",
+    version: 0,
+    id: "new",
+    colony: start(Date.now()),
+  });
+  localStorage.setItem(saveKey, repaired);
+  press("Replace save");
+  await screen.findByText("Lyra");
+  expect(localStorage.getItem(saveKey)).toBe(repaired);
+});
+
+it("warns before adjusting a future backup and permits cancellation", async () => {
+  render(<App />);
+  await screen.findByText("Vesper Prime");
+  press("Settings");
+  const original = localStorage.getItem(saveKey);
+  chooseFile(recoveryFile(Date.now() + 86400000));
+  await screen.findByText(/ahead of this device/);
+  press("Cancel");
+  expect(localStorage.getItem(saveKey)).toBe(original);
+});
+
+it("offers to resume an existing save after a clock rollback without editing it on load", async () => {
+  const raw = JSON.stringify({
+    name: "Vega",
+    version: 1,
+    id: "future",
+    colony: start(Date.now() + 86400000),
+  });
+  localStorage.setItem(saveKey, raw);
+  render(<App />);
+  await screen.findByText("Vega");
+  expect(localStorage.getItem(saveKey)).toBe(raw);
+  press("Adjust time");
+  await waitFor(() => expect(screen.queryByText("Adjust time")).toBeNull());
+  expect(
+    JSON.parse(localStorage.getItem(saveKey)!).colony.at,
+  ).toBeLessThanOrEqual(Date.now());
 });

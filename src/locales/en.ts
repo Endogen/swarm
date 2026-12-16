@@ -31,6 +31,15 @@ export const en = {
     "Your local save could not be read. The original data is still in this browser.",
   "solo.writeError":
     "Could not save your change. Check browser storage and try again.",
+  "solo.clock":
+    "This save is ahead of your clock. Adjust its activity times to resume production now, or wait for your clock to catch up.",
+  "solo.adjust": "Adjust time",
+  "solo.recover": "Recover your colony",
+  "backup.original": "Download original data",
+  "backup.future":
+    "This backup is ahead of this device’s clock. Restoring it will keep your resources, adjust activity times and restart production now.",
+  "reset.damaged":
+    "This will permanently delete the unreadable save and start a new colony. Download the original data first if you want to keep it.",
   "backup.title": "Colony backup",
   "backup.export": "Export save",
   "backup.import": "Import save",

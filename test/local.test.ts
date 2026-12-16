@@ -239,3 +239,38 @@ test("reset cannot overwrite another tab's purchase or lose progress on a failed
   assert.throws(() => saveAction(db, current, reset, 3000), /full/);
   assert.deepEqual(openSave(db, 2000), current);
 });
+
+test("future backups rebase timestamps without losing stock, history or production", () => {
+  const db = store(),
+    now = 100000;
+  const initial = openSave(db, now);
+  const purchased = saveAction(db, initial, hatch, now);
+  const backup = parseBackup(exportSave(purchased, now + 86400000));
+  const restored = saveAction(db, purchased, { type: "restore", backup }, now);
+  assert.equal(restored.colony.at, now);
+  assert.deepEqual(restored.colony.stock, backup.colony.stock);
+  assert.equal(restored.colony.harvest, backup.colony.harvest);
+  assert.equal(restored.colony.log[0].time, 0);
+  assert.equal(
+    openSave(db, now + 3600000).colony.harvest,
+    backup.colony.harvest + 10800,
+  );
+});
+
+test("a local clock rollback shifts the log once and invalidates old tabs", () => {
+  const db = store();
+  const first = openSave(db, 4000);
+  const purchased = saveAction(db, first, hatch, 5000);
+  const displayed = openSave(db, 2000);
+  const reopened = saveAction(db, displayed, { type: "adjust" }, 2000);
+  assert.equal(reopened.colony.at, 2000);
+  assert.deepEqual(
+    reopened.colony.log.map((e) => e.time),
+    [2000, 1000],
+  );
+  assert.throws(
+    () => saveAction(db, purchased, { type: "reset" }, 3000),
+    /stale/,
+  );
+  assert.equal(openSave(db, 3000).colony.harvest, 3);
+});
