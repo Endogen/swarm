@@ -167,8 +167,15 @@ function currentSave(store: Store, shown: Player | DamagedSave) {
   const player = raw === null ? undefined : decode(raw);
   if (!player || player.id !== shown.id || player.version !== shown.version)
     throw Error("stale");
-  // Verify the stored revision before crediting any production already shown.
-  return { ...player, colony: advance(player.colony, shown.colony.at) };
+  return player;
+}
+
+// Persist the observed time only on rollback. This is passive production,
+// so the revision and the user's decision to adjust the clock stay intact.
+export function checkpoint(store: Store, shown: Player, at: number) {
+  const player = currentSave(store, shown)!;
+  if (player.colony.at >= at) return;
+  write(store, { ...player, colony: advance(player.colony, at) });
 }
 export function saveAction(
   store: Store,
@@ -180,7 +187,8 @@ export function saveAction(
   if (action.type === "reset") return newSave(store, now);
   if (action.type === "restore") return newSave(store, now, action.backup);
 
-  if (!player) throw Error("corrupt");
+  if (!player || shown instanceof DamagedSave) throw Error("corrupt");
+  player.colony = advance(player.colony, shown.colony.at);
   player.colony =
     action.type === "adjust"
       ? resume(player.colony, now)

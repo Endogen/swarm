@@ -27,6 +27,7 @@ export type Colony = {
   records?: Records;
 };
 export const limit = 1e200;
+export const maxAscensions = 100;
 export const ascensionCost = 1000;
 export function start(at: number): Colony {
   const empty = Object.fromEntries(
@@ -200,7 +201,7 @@ export function buy(c: Colony, id: string, order: Order): Colony {
   return { ...c, stock, records, log: record(c, id, quantity) };
 }
 export function ascend(c: Colony): Colony {
-  if (c.stock.energy < ascensionCost || c.ascensions >= 100)
+  if (c.stock.energy < ascensionCost || c.ascensions >= maxAscensions)
     throw new Error("Ascension unavailable");
   return {
     ...start(c.at),

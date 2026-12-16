@@ -55,6 +55,8 @@ export const de: Record<Key, string> = {
     "Dein Spielstand konnte nicht gelesen werden. Die ursprünglichen Daten sind noch in diesem Browser.",
   "solo.writeError":
     "Änderung nicht gespeichert. Prüfe den Browserspeicher und versuche es erneut.",
+  "solo.checkpoint":
+    "Die letzte Produktion konnte nicht gespeichert werden. Lass diesen Tab offen und exportiere in den Einstellungen eine Sicherung, bevor du die Seite neu lädst.",
   "solo.clock":
     "Dieser Spielstand liegt in der Zukunft. Passe die Protokollzeiten an, damit die Produktion sofort weiterläuft, oder warte, bis die Gerätezeit aufholt.",
   "solo.adjust": "Zeit anpassen",
@@ -149,6 +151,10 @@ export const de: Record<Key, string> = {
   "guide.dismiss": "Tipp ausblenden",
 
   "evolution.ascension": "Aufstieg {n}",
+  "evolution.complete": "Maximale Aufstiegsstufe erreicht",
+  "evolution.completedBody":
+    "Deine Kolonie hat alle Aufstiegsboni erhalten. Du kannst deinen Schwarm weiter vergrößern und neue persönliche Rekorde aufstellen.",
+  "evolution.final": "Endgültiger Multiplikator ×{n}",
   "evolution.title": "Gründe eine neue Kolonie",
   "evolution.body":
     "Verdopple die Produktion deines Schwarms für immer. Der Aufstieg setzt Ressourcen, Einheiten, Gebäude und Upgrades zurück. Name, gesamte Biomasse und Aufstiegsboni bleiben erhalten.",

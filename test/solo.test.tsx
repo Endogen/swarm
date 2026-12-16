@@ -482,3 +482,80 @@ it("tracks solo statistics without a network or a ranked board", async () => {
   expect(screen.getByText("1/s")).toBeTruthy();
   expect(screen.queryByText("Leaderboard")).toBeNull();
 });
+
+it("retains shown production after a reload before Adjust time and lets the clock catch up", async () => {
+  const time = vi.spyOn(Date, "now").mockReturnValue(10000000);
+  const first = render(<App />);
+  await screen.findByText("Vesper Prime");
+  press("Hatch 1 Drone");
+  await screen.findByText("Hatched 1 drone");
+  time.mockReturnValue(13600000);
+  fireEvent(document, new Event("visibilitychange"));
+  await screen.findByText("3,625", { selector: ".resource.meat strong" });
+  time.mockReturnValue(11800000);
+  fireEvent(document, new Event("visibilitychange"));
+  await screen.findByText("Adjust time");
+  first.unmount();
+  render(<App />);
+  await screen.findByText("Vesper Prime");
+  expect(document.querySelector(".resource.meat strong")?.textContent).toBe(
+    "3,625",
+  );
+  expect(screen.getByText("Adjust time")).toBeTruthy();
+  time.mockReturnValue(13601000);
+  fireEvent(document, new Event("visibilitychange"));
+  await screen.findByText("3,626", { selector: ".resource.meat strong" });
+  expect(screen.queryByText("Adjust time")).toBeNull();
+});
+
+it("warns when a clock checkpoint cannot be saved and preserves the visible balance", async () => {
+  const time = vi.spyOn(Date, "now").mockReturnValue(10000000);
+  render(<App />);
+  await screen.findByText("Vesper Prime");
+  press("Hatch 1 Drone");
+  await screen.findByText("Hatched 1 drone");
+  time.mockReturnValue(13600000);
+  fireEvent(document, new Event("visibilitychange"));
+  await screen.findByText("3,625", { selector: ".resource.meat strong" });
+  const write = vi
+    .spyOn(Storage.prototype, "setItem")
+    .mockImplementation(() => {
+      throw Error("disk full");
+    });
+  time.mockReturnValue(11800000);
+  fireEvent(document, new Event("visibilitychange"));
+  await screen.findByText(/Keep this tab open/);
+  expect(document.querySelector(".resource.meat strong")?.textContent).toBe(
+    "3,625",
+  );
+  write.mockRestore();
+  press("Adjust time");
+  await waitFor(() => expect(screen.queryByText("Adjust time")).toBeNull());
+  expect(JSON.parse(localStorage.getItem(saveKey)!).colony.harvest).toBe(3600);
+});
+
+it("replaces ascension instructions with a final multiplier at level 100", async () => {
+  const c = start(Date.now());
+  c.ascensions = 99;
+  c.stock.energy = 1000;
+  localStorage.setItem(
+    saveKey,
+    JSON.stringify({ name: "Vega", version: 1, id: "end", colony: c }),
+  );
+  render(<App />);
+  await screen.findByText("Vesper Prime");
+  press("Evolution");
+  press("Ascend");
+  press("Reset and ascend");
+  await screen.findByText("Maximum ascensions reached");
+  expect(screen.getByText("Final multiplier ×1.26e30")).toBeTruthy();
+  expect(screen.queryByRole("progressbar")).toBeNull();
+  expect(screen.queryByText("Generate energy")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Ascend" })).toBeNull();
+  press("Settings");
+  fireEvent.change(screen.getByLabelText("Language"), {
+    target: { value: "de" },
+  });
+  press("Schließen");
+  expect(screen.getByText("Maximale Aufstiegsstufe erreicht")).toBeTruthy();
+});

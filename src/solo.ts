@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import {
   DamagedSave,
+  checkpoint,
   openSave,
   saveAction,
   saveKey,
@@ -13,7 +14,7 @@ import { errorKey, t } from "./i18n.ts";
 import type { Key } from "./locales/en.ts";
 
 // Serialize the read, revision check and write across tabs on Pages.
-async function locked(operation: () => Player) {
+async function locked<T>(operation: () => T) {
   return navigator.locks
     ? navigator.locks.request(saveKey, operation)
     : operation();
@@ -40,6 +41,22 @@ function useLocalPlayer() {
   const problem: Key | undefined =
     save === "unavailable" ? "solo.unavailable" : undefined;
   return { current, setPlayer, load, problem };
+}
+
+function useCheckpoint(player: Player | undefined, at?: number) {
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    setFailed(false);
+    if (!player || at === undefined) return;
+    let live = true;
+    void locked(() => checkpoint(localStorage, player, at)).catch(() => {
+      if (live) setFailed(true);
+    });
+    return () => {
+      live = false;
+    };
+  }, [player, at]);
+  return failed;
 }
 
 function useProduction(player?: Player) {
@@ -69,11 +86,10 @@ function useProduction(player?: Player) {
   const colony =
     player &&
     advance(player.colony, clock.player === player ? clock.at : Date.now());
-  return {
-    colony,
-    ahead:
-      colony && colony.at > (clock.player === player ? clock.now : Date.now()),
-  };
+  const ahead =
+    colony && colony.at > (clock.player === player ? clock.now : Date.now());
+  const unsaved = useCheckpoint(player, ahead ? colony?.at : undefined);
+  return { colony, ahead, unsaved };
 }
 
 function actionError(e: unknown): Key {
@@ -86,7 +102,7 @@ export function useSolo() {
   const { current, setPlayer, load, problem } = useLocalPlayer();
   const damaged = current instanceof DamagedSave ? current : undefined;
   const player = current instanceof DamagedSave ? undefined : current;
-  const { colony, ahead } = useProduction(player);
+  const { colony, ahead, unsaved } = useProduction(player);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<Key>();
   const clear = () => setError(undefined);
@@ -101,8 +117,9 @@ export function useSolo() {
       );
       return true;
     } catch (e) {
-      setError(actionError(e));
-      await load();
+      const key = actionError(e);
+      setError(key);
+      if (key !== "solo.writeError") await load();
       return false;
     } finally {
       setBusy(false);
@@ -114,6 +131,7 @@ export function useSolo() {
     colony,
     send,
     restore: (backup: Backup) => send({ type: "restore", backup }),
+    unsaved,
     adjust: ahead ? () => send({ type: "adjust" }) : undefined,
     reset: () => send({ type: "reset" }),
     busy,

@@ -53,6 +53,8 @@ export const en = {
     "Your local save could not be read. The original data is still in this browser.",
   "solo.writeError":
     "Could not save your change. Check browser storage and try again.",
+  "solo.checkpoint":
+    "Could not save your latest production. Keep this tab open and export a backup in Settings before reloading.",
   "solo.clock":
     "This save is ahead of your clock. Adjust its activity times to resume production now, or wait for your clock to catch up.",
   "solo.adjust": "Adjust time",
@@ -146,6 +148,10 @@ export const en = {
   "guide.dismiss": "Dismiss hint",
 
   "evolution.ascension": "Ascension {n}",
+  "evolution.complete": "Maximum ascensions reached",
+  "evolution.completedBody":
+    "Your colony has earned every ascension bonus. You can keep growing your swarm and setting personal records.",
+  "evolution.final": "Final multiplier ×{n}",
   "evolution.title": "Seed a new colony",
   "evolution.body":
     "Double production across your swarm forever. Ascending resets resources, units, structures and upgrades. You keep your name, lifetime biomass and ascension bonuses.",

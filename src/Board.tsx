@@ -11,7 +11,7 @@ import {
   GitCompareArrows,
 } from "lucide-react";
 import { catalog, resources } from "../game/catalog.ts";
-import { limit } from "../game/model.ts";
+import { limit, maxAscensions } from "../game/model.ts";
 import { brief, format, metrics, type Metric } from "../game/rank.ts";
 import type { BoardPage, BoardRow, Standing, Stats } from "../game/protocol.ts";
 import { Art, Modal } from "./common.tsx";
@@ -395,7 +395,7 @@ function Milestone({ row, metric }: { row: BoardRow; metric: Metric }) {
   const label =
     metric === "harvest" && row.harvest >= limit
       ? "records.milestone"
-      : metric === "ascensions" && row.ascensions === 100
+      : metric === "ascensions" && row.ascensions === maxAscensions
         ? "board.max"
         : undefined;
   return label ? (

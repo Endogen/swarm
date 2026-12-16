@@ -26,7 +26,7 @@ import { SaveTransfer } from "./SaveTransfer.tsx";
 import { useSession, signInQuery } from "./session.ts";
 import { useGuide, type Guide } from "./guide.ts";
 import { Overview, Workshop, Resources, type Controls } from "./Colony.tsx";
-import { ascensionCost } from "../game/model.ts";
+import { ascensionCost, maxAscensions } from "../game/model.ts";
 import type { Standing, Action, Player } from "../game/protocol.ts";
 import { size, format } from "../game/rank.ts";
 import { Statistics } from "./Statistics.tsx";
@@ -80,7 +80,8 @@ const loadingLabel = solo ? "solo.loading" : "loading.connecting";
 const privacyLabel = solo ? "solo.privacy" : "settings.privacy";
 function Evolution({ c, act, busy }: Controls) {
   const [confirm, set] = useState(false);
-  const ready = c.stock.energy >= ascensionCost && c.ascensions < 100;
+  const ready = c.stock.energy >= ascensionCost;
+  const complete = c.ascensions >= maxAscensions;
   return (
     <div className="evolution">
       <h1>{t("page.Evolution")}</h1>
@@ -92,34 +93,48 @@ function Evolution({ c, act, busy }: Controls) {
             <Orbit />
             {t("evolution.ascension", { n: c.ascensions })}
           </div>
-          <h2>{t("evolution.title")}</h2>
-          <p>{t("evolution.body")}</p>
-          <strong>
-            {t("evolution.multiplier", { n: format(2 ** c.ascensions) })}
-          </strong>
-          <progress value={c.stock.energy} max={ascensionCost} />
-          <p>
-            {t("evolution.progress", {
-              have: format(c.stock.energy, 2),
-              need: format(ascensionCost),
-            })}
-          </p>
-          <button
-            className="primary"
-            disabled={!ready || busy}
-            onClick={() => set(true)}
-          >
-            {ready ? <ArrowUpRight /> : <Lock />} {t("evolution.ascend")}
-          </button>
+          {complete ? (
+            <>
+              <h2>{t("evolution.complete")}</h2>
+              <p>{t("evolution.completedBody")}</p>
+              <strong>
+                {t("evolution.final", { n: format(2 ** c.ascensions) })}
+              </strong>
+            </>
+          ) : (
+            <>
+              <h2>{t("evolution.title")}</h2>
+              <p>{t("evolution.body")}</p>
+              <strong>
+                {t("evolution.multiplier", { n: format(2 ** c.ascensions) })}
+              </strong>
+              <progress value={c.stock.energy} max={ascensionCost} />
+              <p>
+                {t("evolution.progress", {
+                  have: format(c.stock.energy, 2),
+                  need: format(ascensionCost),
+                })}
+              </p>
+              <button
+                className="primary"
+                disabled={!ready || busy}
+                onClick={() => set(true)}
+              >
+                {ready ? <ArrowUpRight /> : <Lock />} {t("evolution.ascend")}
+              </button>
+            </>
+          )}
         </div>
       </section>
-      <section className="panel">
-        <Art id="nexus" />
-        <div>
-          <h2>{t("evolution.energyTitle")}</h2>
-          <p>{t("evolution.energyBody", { meat: format(1000) })}</p>
-        </div>
-      </section>
+      {!complete && (
+        <section className="panel">
+          <Art id="nexus" />
+          <div>
+            <h2>{t("evolution.energyTitle")}</h2>
+            <p>{t("evolution.energyBody", { meat: format(1000) })}</p>
+          </div>
+        </section>
+      )}
       {confirm && (
         <Modal title={t("evolution.confirmTitle")} close={() => set(false)}>
           <p>
@@ -439,7 +454,7 @@ function ClockNotice({ game }: { game: Game }) {
   if (!("adjust" in game) || !game.adjust) return null;
   return (
     <div role="alert" className="clockNotice">
-      {t("solo.clock")}{" "}
+      {t(game.unsaved ? "solo.checkpoint" : "solo.clock")}{" "}
       <button disabled={game.busy} onClick={game.adjust}>
         {t("solo.adjust")}
       </button>

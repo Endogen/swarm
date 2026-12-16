@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   DamagedSave,
+  checkpoint,
   openSave,
   saveAction,
   saveKey,
@@ -359,4 +360,22 @@ test("older backups rebuild only known records, including a run started at time 
   c.stock.drone = c.stock.queen = 0;
   assert.equal(restored()?.started, 5000);
   assert.equal(restored()?.highest, 0);
+});
+
+test("old tabs cannot roll a clock checkpoint back or overwrite another revision", () => {
+  const db = store(),
+    first = openSave(db, 0);
+  const player = saveAction(db, first, hatch, 1000);
+  checkpoint(db, player, 11000);
+  checkpoint(db, player, 5000);
+  assert.equal(openSave(db, 3000).colony.harvest, 30);
+  const updated = saveAction(
+    db,
+    player,
+    { type: "rename", name: "Atlas" },
+    4000,
+  );
+  assert.equal(updated.colony.harvest, 30);
+  assert.throws(() => checkpoint(db, player, 21000), /stale/);
+  assert.equal(openSave(db, 3000).name, "Atlas");
 });
