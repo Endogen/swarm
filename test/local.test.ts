@@ -512,3 +512,12 @@ test("older runs use separate cost ladders when recovering territory", () => {
   );
   assert.equal(parseBackup(raw).colony.records?.territory, 111);
 });
+test("upgrading an idle active project never backfills unproduced time", () => {
+  const db = store(),
+    p = openSave(db, 0);
+  p.colony.harvest = 1e200;
+  p.colony.projects = { active: "orbit", elapsed: { orbit: 100 } };
+  db.setItem(saveKey, JSON.stringify(p));
+  const migrated = openSave(db, 3600000);
+  assert.equal(migrated.colony.projects?.elapsed.orbit, 100);
+});

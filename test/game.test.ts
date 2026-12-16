@@ -287,3 +287,16 @@ test("fixed batches reject both directions of rounding and Max charges the actua
   c.stock.drone = 0.23;
   assert.equal(quote(c, "drone", 1).canBuy, true);
 });
+test("an order may not round a half-worker up when crossing a precision boundary", () => {
+  const c = start(0);
+  c.stock.drone = 2 ** 52 - 0.5;
+  assert.equal(quote(c, "drone", 2).canBuy, false);
+  assert.throws(() => buy(c, "drone", 2));
+});
+test("integer normalization corrects a two-epsilon residual but leaves real fractions alone", () => {
+  const c = start(0);
+  c.stock.queen = 1 - 2 * Number.EPSILON;
+  assert.equal(advance(c, 500).stock.drone, 1);
+  c.stock.queen = 1 - 3 * Number.EPSILON;
+  assert.equal(advance(c, 500).stock.drone, c.stock.queen);
+});

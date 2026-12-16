@@ -78,13 +78,10 @@ function titleList(ids: unknown): ids is Title[] {
   );
 }
 function dismiss(c: Colony, ids: unknown) {
-  if (
-    !titleList(ids) ||
-    !ids.length ||
-    !ids.every((id) => c.unread?.includes(id))
-  )
+  const { unread = [] } = c;
+  if (!titleList(ids) || !ids.length || !ids.every((id) => unread.includes(id)))
     throw Error("Reward unavailable");
-  return { ...c, unread: c.unread?.filter((id) => !ids.includes(id)) };
+  return { ...c, unread: unread.filter((id) => !ids.includes(id)) };
 }
 function unlockedEmblem(c: Colony, enabled: unknown): enabled is boolean {
   return typeof enabled === "boolean" && complete(c, "orbit");

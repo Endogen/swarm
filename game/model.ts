@@ -140,7 +140,7 @@ function segment(c: Colony, dt: number) {
 // below an integer. Keep real fractional populations between purchases.
 function population(value: number) {
   const whole = Math.round(value);
-  const tolerance = Math.min(1e-8, 2 * Number.EPSILON * value);
+  const tolerance = Math.min(1e-8, 2 * Number.EPSILON * whole);
   return Math.abs(value - whole) <= tolerance ? whole : value;
 }
 function cascade(c: Colony, dt: number) {
@@ -259,7 +259,9 @@ function maxBatch(current: number, available: number) {
 }
 function imprecise(current: number, quantity: number) {
   const total = current + quantity;
-  return total > Number.MAX_SAFE_INTEGER && total - current !== quantity;
+  // Adding a batch can also discard part of a fractional worker when
+  // crossing a power of two. Allow only sub-unit floating-point noise.
+  return Math.abs(total - current - quantity) > 1e-8;
 }
 export function quote(c: Colony, id: string, order: Order) {
   const item = lookup(id);
