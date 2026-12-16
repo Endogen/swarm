@@ -738,3 +738,129 @@ it("projects production between polls and resumes syncing after a hidden tab wak
   });
   expect(fetch).toHaveBeenCalledTimes(2);
 });
+
+function openDevices(linked = false) {
+  vi.stubGlobal("matchMedia", () => ({ matches: true }));
+  const fetch = vi.fn(async (path: string, init: RequestInit) => {
+    if (path === "/api/session")
+      return Response.json({
+        id: "a",
+        name: "Orion",
+        colony: start(0),
+        version: 0,
+        linked,
+      });
+    if (path === "/api/devices/code")
+      return Response.json({ code: "DEAD-BEEF-C0DE" });
+    if (JSON.parse(String(init.body)).code === "bad")
+      return Response.json({ error: "Invalid sign-in code" }, { status: 400 });
+    return Response.json({});
+  });
+  vi.stubGlobal("fetch", fetch);
+  render(<App />);
+  return fetch;
+}
+
+it("creates a private code in ranked settings and confirms revocation", async () => {
+  const fetch = openDevices();
+  await screen.findByText("Vesper Prime");
+  press("Settings");
+  press("Create code");
+  expect((await screen.findByRole("status")).textContent).toContain(
+    "DEAD-BEEF-C0DE",
+  );
+  expect(screen.getByText(/Use once within 5 minutes/)).toBeTruthy();
+  expect(fetch).toHaveBeenLastCalledWith(
+    "/api/devices/code",
+    expect.objectContaining({
+      method: "POST",
+      body: JSON.stringify({ playerId: "a" }),
+    }),
+  );
+  press("Sign out other devices");
+  press("Cancel");
+  expect(fetch).toHaveBeenCalledTimes(2);
+  press("Sign out other devices");
+  press("Confirm sign-out");
+  await screen.findByText(/Other devices signed out/);
+  expect(screen.queryByText("DEAD-BEEF-C0DE")).toBeNull();
+  expect(fetch).toHaveBeenLastCalledWith(
+    "/api/devices/revoke",
+    expect.anything(),
+  );
+});
+
+it("keeps the colony on a bad code and reconnects only after successful sign-in", async () => {
+  const reload = vi.fn();
+  vi.stubGlobal("location", { reload });
+  const fetch = openDevices();
+  await screen.findByText("Vesper Prime");
+  press("Settings");
+  press("Enter code");
+  const input = screen.getByLabelText("One-time code");
+  expect(input.getAttribute("spellcheck")).toBe("false");
+  fireEvent.change(input, { target: { value: "bad" } });
+  press("Sign in");
+  expect((await screen.findByRole("alert")).textContent).toContain(
+    "invalid or expired",
+  );
+  expect(reload).not.toHaveBeenCalled();
+  fireEvent.change(input, { target: { value: "DEAD-BEEF-C0DE" } });
+  press("Sign in");
+  await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
+  expect(fetch).toHaveBeenLastCalledWith(
+    "/api/devices/signin",
+    expect.objectContaining({
+      method: "POST",
+      body: JSON.stringify({ playerId: "a", code: "DEAD-BEEF-C0DE" }),
+    }),
+  );
+});
+
+it("offers sign-out instead of switching colonies on a linked device", async () => {
+  const reload = vi.fn();
+  vi.stubGlobal("location", { reload });
+  const fetch = openDevices(true);
+  await screen.findByText("Vesper Prime");
+  press("Settings");
+  expect(screen.queryByText("Enter code")).toBeNull();
+  expect(screen.queryByText("Sign out other devices")).toBeNull();
+  press("Sign out");
+  press("Confirm sign-out");
+  await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
+  expect(fetch).toHaveBeenLastCalledWith(
+    "/api/devices/signout",
+    expect.anything(),
+  );
+});
+
+it("keeps device settings usable after a failed connection", async () => {
+  const fetch = openDevices();
+  await screen.findByText("Vesper Prime");
+  press("Settings");
+  fetch.mockRejectedValueOnce(new Error("offline"));
+  press("Create code");
+  expect((await screen.findByRole("alert")).textContent).toContain(
+    "Connection interrupted",
+  );
+  press("Create code");
+  await screen.findByText("DEAD-BEEF-C0DE");
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
+it("disables device requests while waiting and hides the code after five minutes", async () => {
+  const fetch = openDevices();
+  await screen.findByText("Vesper Prime");
+  press("Settings");
+  const { delayed, resolve } = delayedResponse();
+  fetch.mockReturnValueOnce(delayed);
+  vi.useFakeTimers();
+  press("Create code");
+  expect(
+    screen.getByRole("button", { name: "Enter code" }).hasAttribute("disabled"),
+  ).toBe(true);
+  await act(async () => resolve(Response.json({ code: "DEAD-BEEF-C0DE" })));
+  expect(screen.getByText("DEAD-BEEF-C0DE")).toBeTruthy();
+  act(() => vi.advanceTimersByTime(300000));
+  expect(screen.queryByText("DEAD-BEEF-C0DE")).toBeNull();
+});

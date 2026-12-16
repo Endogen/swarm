@@ -8,7 +8,8 @@ export type Player = {
 };
 // Session and action responses carry the player's server rank by lifetime
 // biomass; 0 means the player has not appeared in the standings yet.
-export type Session = Player & { rank: number };
+export type Session = Player & { rank: number; linked: boolean };
+export const deviceCodeLifetimeMs = 5 * 60_000;
 export type Standing = Pick<Player, "id" | "name"> & Omit<Colony, "log">;
 export type Stats = {
   harvest: number;

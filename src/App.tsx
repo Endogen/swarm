@@ -20,6 +20,7 @@ import "@fontsource-variable/inter";
 import "@fontsource-variable/space-grotesk";
 import { solo } from "./edition.ts";
 import { useSolo } from "./solo.ts";
+import { DeviceAccess } from "./DeviceAccess.tsx";
 import { SaveTransfer } from "./SaveTransfer.tsx";
 import { useSession } from "./session.ts";
 import { useGuide, type Guide } from "./guide.ts";
@@ -357,6 +358,14 @@ function ProfileSettings({
         {game.error && <p role="alert">{game.error}</p>}
         <p>{t(privacyLabel)}</p>
       </form>
+      {!solo && "linked" in game && (
+        <DeviceAccess
+          key={player.id}
+          playerId={player.id}
+          linked={game.linked}
+          busy={controls.busy}
+        />
+      )}
       {solo && "restore" in game && (
         <SaveTransfer
           key={player.id + ":" + player.version}

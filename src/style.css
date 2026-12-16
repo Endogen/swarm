@@ -762,7 +762,7 @@ h3 span {
   border-radius: 9px;
   line-height: 1.5;
 }
-.savePreview > div {
+.savePreview > div:not(.saveButtons) {
   display: flex;
   justify-content: space-between;
   flex-wrap: wrap;
@@ -1694,4 +1694,30 @@ tbody tr:hover,
       gap: 6px 16px;
     }
   }
+}
+
+.devices p:not([role="alert"]) {
+  margin: 8px 0;
+  line-height: 1.5;
+}
+.devices code {
+  display: block;
+  color: var(--mint);
+  font-size: clamp(18px, 5vw, 24px);
+  letter-spacing: 0.06em;
+  text-align: center;
+  user-select: all;
+}
+.devices .primary {
+  margin: 0;
+}
+.devices .revoke {
+  display: flex;
+  margin: 8px auto 0;
+  min-height: 32px;
+  color: var(--mute);
+  font-size: 13px;
+}
+.devices .revoke:hover {
+  color: var(--text);
 }

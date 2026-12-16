@@ -132,7 +132,31 @@ export const en = {
   "settings.name": "Player name",
   "settings.save": "Save name",
   "settings.privacy":
-    "Your name and colony stats are visible to everyone on this server. Your save is linked to this browser’s cookie. Clearing it loses access.",
+    "Your name and colony stats are public on this server. Keep at least one browser signed in. Clearing its cookies removes access on that device.",
+  "device.title": "Cross-device sign-in",
+  "device.hint":
+    "Create a code here and enter it on your other device to play the same colony.",
+  "device.linked":
+    "This device is linked. You can create a code for another device or sign out here.",
+  "device.create": "Create code",
+  "device.replace": "New code",
+  "device.enter": "Enter code",
+  "device.label": "One-time code",
+  "device.secret":
+    "Use once within 5 minutes. Anyone with this code can control your colony. A new code replaces this one.",
+  "device.enterHint":
+    "On your other device, open this server and choose Settings → Create code. Signing out here restores your previous colony.",
+  "device.signin": "Sign in",
+  "device.signout": "Sign out",
+  "device.leave":
+    "Sign out on this device and return to its previous colony? Make sure you still have access on another device.",
+  "device.revoke": "Sign out other devices",
+  "device.revokeHint":
+    "Sign out all other devices and cancel any unused code? This browser stays signed in.",
+  "device.confirm": "Confirm sign-out",
+  "device.revoked": "Other devices signed out. Unused codes canceled.",
+  "device.invalid":
+    "This code is invalid or expired. Create a new code on your other device.",
   "settings.preferences": "Preferences · apply immediately",
   "settings.language": "Language",
   "settings.sound": "Sound effects",

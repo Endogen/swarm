@@ -4,7 +4,7 @@ import type { Action, Player, Session } from "../game/protocol.ts";
 import { t, errorKey } from "./i18n.ts";
 import type { Key } from "./locales/en.ts";
 
-class RequestError extends Error {
+export class RequestError extends Error {
   key: Key;
   constructor(key: Key) {
     super(key);
@@ -34,7 +34,7 @@ async function failure(response: Response): Promise<Key> {
   return "error.connection";
 }
 export function useSession(showBoard: boolean) {
-  const { rank, snapshot, load, accept } = useSnapshot();
+  const { rank, snapshot, load, accept, linked } = useSnapshot();
   const pending = useRef(false);
   const [problem, setProblem] = useState<Key>();
   const expired = problem === "error.session";
@@ -63,6 +63,7 @@ export function useSession(showBoard: boolean) {
   const colony = snapshot && project(snapshot.player, snapshot.received);
   return {
     player,
+    linked,
     rank,
     colony,
     send,
@@ -152,7 +153,7 @@ function useSnapshot() {
   const [rank, setRank] = useState(0);
 
   const [snapshot, setSnapshot] = useState<{
-    player: Player;
+    player: Session;
     received: number;
   }>();
 
@@ -170,5 +171,11 @@ function useSnapshot() {
     // Only the first request can register a colony. Later polls are read-only.
     accept(await request("session", latest.current ? undefined : {}));
   }
-  return { rank, snapshot, load, accept };
+  return {
+    rank,
+    snapshot,
+    load,
+    accept,
+    linked: Boolean(snapshot?.player.linked),
+  };
 }

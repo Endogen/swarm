@@ -134,7 +134,32 @@ export const de: Record<Key, string> = {
   "settings.name": "Spielername",
   "settings.save": "Namen speichern",
   "settings.privacy":
-    "Name und Koloniewerte sind für alle auf diesem Server sichtbar. Dein Spielstand hängt am Cookie dieses Browsers. Wird es gelöscht, ist er verloren.",
+    "Name und Koloniewerte sind auf diesem Server öffentlich. Bleibe in mindestens einem Browser angemeldet. Wenn du die Cookies löschst, verlierst du dort den Zugriff.",
+  "device.title": "Geräte verbinden",
+  "device.hint":
+    "Erstelle hier einen Code und gib ihn auf dem anderen Gerät ein, um dieselbe Kolonie zu spielen.",
+  "device.linked":
+    "Dieses Gerät ist verbunden. Du kannst einen Code für ein weiteres Gerät erstellen oder dich hier abmelden.",
+  "device.create": "Code erstellen",
+  "device.replace": "Neuer Code",
+  "device.enter": "Code eingeben",
+  "device.label": "Einmalcode",
+  "device.secret":
+    "Einmalig für 5 Minuten gültig. Wer den Code hat, kann deine Kolonie steuern. Ein neuer Code ersetzt diesen.",
+  "device.enterHint":
+    "Öffne diesen Server auf dem anderen Gerät und wähle Einstellungen → Code erstellen. Wenn du dich hier abmeldest, kehrst du zur bisherigen Kolonie zurück.",
+  "device.signin": "Anmelden",
+  "device.signout": "Abmelden",
+  "device.leave":
+    "Auf diesem Gerät abmelden und zur vorherigen Kolonie zurückkehren? Stelle sicher, dass du auf einem anderen Gerät noch Zugriff hast.",
+  "device.revoke": "Andere Geräte abmelden",
+  "device.revokeHint":
+    "Alle anderen Geräte abmelden und den ungenutzten Code sperren? Dieser Browser bleibt angemeldet.",
+  "device.confirm": "Abmelden bestätigen",
+  "device.revoked":
+    "Andere Geräte wurden abgemeldet. Ungenutzte Codes sind gesperrt.",
+  "device.invalid":
+    "Dieser Code ist ungültig oder abgelaufen. Erstelle auf deinem anderen Gerät einen neuen Code.",
   "settings.preferences": "Optionen · gelten sofort",
   "settings.language": "Sprache",
   "settings.sound": "Soundeffekte",

@@ -2,6 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import { Router, type Request, type Response } from "express";
 import { rateLimit } from "express-rate-limit";
+import { deviceCodeLifetimeMs } from "../game/protocol.ts";
 
 const year = 365 * 86400000;
 const cookie = {
@@ -40,7 +41,7 @@ export function devices(db: DatabaseSync) {
     "SELECT id,name,version,state FROM players WHERE secret=?",
   );
   function lookup(req: Request, res: Response) {
-    const cookies = req.headers.cookie ?? "";
+    const { cookie: cookies = "" } = req.headers;
     const device = cookies.match(
       /(?:^|;\s*)swarm_device=([a-f0-9]{64})(?:;|$)/,
     )?.[1];
@@ -76,7 +77,7 @@ export function devices(db: DatabaseSync) {
   });
   router.post("/code", (req, res) => {
     const code = randomBytes(6).toString("hex").toUpperCase();
-    issue.run(req.body.playerId, hash(code), Date.now() + 300000);
+    issue.run(req.body.playerId, hash(code), Date.now() + deviceCodeLifetimeMs);
     res.json({ code: code.match(/.{4}/g)!.join("-") });
   });
   router.post(

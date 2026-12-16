@@ -42,6 +42,7 @@ it("plays solo across reloads without any server or leaderboard", async () => {
   await screen.findByText("Hatched 3 drones");
   press("Settings");
   expect(screen.getByText(/Clearing site data/)).toBeTruthy();
+  expect(screen.queryByText("Cross-device sign-in")).toBeNull();
   fireEvent.change(screen.getByLabelText("Player name"), {
     target: { value: "Vega" },
   });
