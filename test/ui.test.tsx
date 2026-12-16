@@ -5,7 +5,7 @@ HTMLDialogElement.prototype.showModal ??= function () {
 };
 import { expect, it, vi, afterEach } from "vitest";
 import { readFileSync } from "node:fs";
-import { catalog } from "../game/catalog.ts";
+import { catalog, resources } from "../game/catalog.ts";
 import {
   act,
   render,
@@ -17,7 +17,7 @@ import {
 } from "@testing-library/react";
 import { App } from "../src/App.tsx";
 import { Board } from "../src/Board.tsx";
-import { Workshop } from "../src/Colony.tsx";
+import { Resources, Workshop } from "../src/Colony.tsx";
 import { advance, buy, start } from "../game/model.ts";
 import { rank, stats, format, short, type Metric } from "../game/rank.ts";
 import { detectLanguage, setLanguage } from "../src/i18n.ts";
@@ -79,20 +79,28 @@ it("compares server players, searches without renumbering and changes rankings",
   fireEvent.change(search, { target: { value: "none" } });
   expect(await screen.findByText(/No players/)).toBeTruthy();
 });
-it("shows a distinct portrait for every unlocked workshop item", () => {
+it("shows a distinct portrait for every resource and workshop item", () => {
   const c = start(0);
   for (const { id } of catalog) c.stock[id] = 1;
-  const { container } = render(<Workshop c={c} act={vi.fn()} busy={false} />);
+  const { container } = render(
+    <>
+      <Resources c={c} />
+      <Workshop c={c} act={vi.fn()} busy={false} />
+    </>,
+  );
   const portraits = new Set<string>();
+  function checkPortrait(id: string, selector: string) {
+    const src = container.querySelector(selector)?.getAttribute("src");
+    expect(src, id).toBeTruthy();
+    const data = readFileSync(`public${src}`, "base64");
+    expect(portraits.has(data), id).toBe(false);
+    portraits.add(data);
+  }
+  for (const id of resources) checkPortrait(id, `.resource.${id} img`);
   for (const group of ["Units", "Structures", "Upgrades"]) {
     press(group);
     for (const { id } of catalog.filter((item) => item.group === group)) {
-      const image = container.querySelector(`#${id} .portrait img`);
-      const src = image?.getAttribute("src");
-      expect(src, id).toBeTruthy();
-      const data = readFileSync(`public${src}`, "base64");
-      expect(portraits.has(data), id).toBe(false);
-      portraits.add(data);
+      checkPortrait(id, `#${id} .portrait img`);
     }
   }
 });

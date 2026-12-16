@@ -2,17 +2,12 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { X } from "lucide-react";
 import { t } from "./i18n.ts";
 
-const resourceArt: Record<string, string> = {
-  metabolism: "meat",
-  incubation: "larva",
-};
-
 export function Art({ id }: { id: string }) {
   return (
     <img
       alt=""
       className="art"
-      src={`${import.meta.env.BASE_URL}art/${resourceArt[id] ?? id}.webp`}
+      src={`${import.meta.env.BASE_URL}art/${id}.webp`}
     />
   );
 }

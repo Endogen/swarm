@@ -463,7 +463,8 @@ footer,
   background: radial-gradient(at bottom left, #491e6f, #110d23);
   border-color: #4b335e;
 }
-:is(#swarmling, #empress, #giantspider, #overmind3, #devourer) .portrait {
+:is(#swarmling, #empress, #giantspider, #overmind3, #devourer, #metabolism)
+  .portrait {
   background: radial-gradient(at bottom left, #631931, #1b101b);
   border-color: #563240;
 }

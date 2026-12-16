@@ -111,3 +111,10 @@
 - Removed sprite numbers from the simulation, checked all other catalog fields against the previous commit and switched the shared renderer to ID-based paths for both editions. Fit images to their frames, reviewed the labeled gallery and updated the credits.
 - Verified that all 38 workshop items have different image data and proved the test detects a copied spider portrait in an isolated checkout. Passed 39 Node and 47 UI tests, both builds, formatting and coverage. Peak crapper score was 9.8. Dryer found no duplicates at 0.8. Tests caught all three catalog mutations. The remaining change from nullish to truthy fallback has identical behavior for the two nonempty resource names and missing keys.
 - Used disposable Chrome profiles and a temporary ranked database to check both builds, including the /swarm/ base path. Decoded the images and verified all 31 unlocked portraits at 390, 820 and 1440 px, then checked structures, upgrades and evolution. Stopped the temporary servers before pushing to main.
+
+## Unique structures and upgrades · 2026-12-16
+
+- Checked main at 179abd2 and traced all seven workshop entries, including the larger Nexus and Adaptation art on Evolution. Extended the workshop test to compare the rendered file contents with all four resources. It failed because Metabolism reused Biomass. Incubation also reused Larvae.
+- Used the worker sheet as the style reference for two new sheets. Exported three buildings and four biological upgrade symbols as 256 px WebPs. Removed the resource aliases and matched the Metabolism frame to its fiery heart. Verified 42 distinct files across the catalog and resources.
+- Passed 39 Node and 47 UI tests, solo and ranked builds, coverage, formatting and diff checks. Peak crapper score was 9.8. Dryer found no duplicates at 0.8. Mutator found no remaining mutation sites in Art after removing the alias fallback.
+- Checked image decoding, paths and sizing in disposable Chrome sessions on ranked at 390 px and solo at 1440 px. Reviewed the workshop and Evolution screenshots and a labeled preview. Stopped the temporary servers and removed the test data.
