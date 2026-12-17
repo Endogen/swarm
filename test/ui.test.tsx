@@ -20,11 +20,22 @@ import {
 } from "@testing-library/react";
 import { App } from "../src/App.tsx";
 import { Board } from "../src/Board.tsx";
-import { eta, Resources, Workshop } from "../src/Colony.tsx";
+import {
+  eta,
+  Resources,
+  useHatchQuantity,
+  Workshop as WorkshopView,
+} from "../src/Colony.tsx";
 import { ascend, advance, buy, start } from "../game/model.ts";
 import { rank, stats, format, short, type Metric } from "../game/rank.ts";
 import { detectLanguage, setLanguage } from "../src/i18n.ts";
 import type { Standing } from "../game/protocol.ts";
+function Workshop(
+  props: Omit<React.ComponentProps<typeof WorkshopView>, "batch">,
+) {
+  const batch = useHatchQuantity();
+  return <WorkshopView {...props} batch={batch} />;
+}
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
@@ -133,6 +144,10 @@ it("previews batch costs, upgrades and structures", () => {
     id: "hatchery",
     order: 1,
   });
+  press("Units");
+  expect(
+    screen.getByRole("button", { name: "×10", pressed: true }),
+  ).toBeTruthy();
 });
 it("plays from a server session through hatching, navigation and settings", async () => {
   vi.stubGlobal("matchMedia", () => ({ matches: true }));
@@ -222,6 +237,37 @@ function serveColony(initial: ReturnType<typeof start>) {
     return Response.json({ id: "a", name: "Orion", colony, version: 0 });
   });
 }
+it("keeps the hatch quantity across page changes even when storage is full", async () => {
+  vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+    throw new DOMException("full", "QuotaExceededError");
+  });
+  serveColony(start(0));
+  render(<App />);
+  await screen.findByText("Vesper Prime");
+  press("×10");
+  press("Evolution");
+  press("Colony");
+  expect(
+    screen.getByRole("button", { name: "×10", pressed: true }),
+  ).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Hatch 10 Drones" })).toBeTruthy();
+});
+it("restores only supported hatch quantities and remembers switching back to ×1", async () => {
+  serveColony(start(0));
+  localStorage.setItem("hatchQuantity", "50");
+  async function openWithQuantity(name: string) {
+    const view = render(<App />);
+    await screen.findByRole("button", { name, pressed: true });
+    return view;
+  }
+  const first = await openWithQuantity("×1");
+  press("×100");
+  first.unmount();
+  const second = await openWithQuantity("×100");
+  press("×1");
+  second.unmount();
+  await openWithQuantity("×1");
+});
 const hint = () => screen.queryByRole("note")?.textContent ?? "";
 it("guides a new player one hint at a time and can be switched off", async () => {
   serveColony(start(0));
@@ -235,6 +281,8 @@ it("guides a new player one hint at a time and can be switched off", async () =>
   press("Hatch 1 Drone");
   await waitFor(() => expect(hint()).toContain("in bulk"));
   expect(screen.getByLabelText("Hatch quantity").className).toContain("guided");
+  press("×1");
+  expect(hint()).toContain("in bulk");
   press("×10");
   await waitFor(() => expect(hint()).toContain("Queens hatch drones"));
   // The queen is unaffordable, so its button is not highlighted yet.
@@ -523,9 +571,13 @@ it("takes the nest goal to its cost even before the first queen", () => {
     expansion: 1,
   });
   render(<Workshop c={c} act={vi.fn()} busy={false} />);
+  press("×100");
   press("Structures");
   fireEvent.click(screen.getByText("Hatch a nest"));
   expect(screen.queryByRole("heading", { name: "Nest 0" })).toBeTruthy();
+  expect(
+    screen.getByRole("button", { name: "×100", pressed: true }),
+  ).toBeTruthy();
 });
 it("respects disabled animations when scrolling to a goal", async () => {
   serveColony(start(0));

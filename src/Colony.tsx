@@ -38,6 +38,7 @@ import { format, short } from "../game/rank.ts";
 import type { Action } from "../game/protocol.ts";
 import { Emblem, worldName } from "./Rewards.tsx";
 import { solo } from "./edition.ts";
+import { readPreference, savePreference } from "./preferences.ts";
 import { Art } from "./common.tsx";
 import { t, rich, name, noun, description, language } from "./i18n.ts";
 import type { Guide, Lesson } from "./guide.ts";
@@ -392,15 +393,10 @@ function Log({ c }: { c: Colony }) {
   );
 }
 type SelectGroup = (group: Group) => void;
-function useGoalFocus(
-  select: SelectGroup,
-  set: (order: Order) => void,
-  motion: boolean,
-) {
+function useGoalFocus(select: SelectGroup, motion: boolean) {
   const [highlight, mark] = useState("");
   function focus(item: Item) {
     select(item.group);
-    set(1);
     mark(item.id);
     requestAnimationFrame(() =>
       document.getElementById(item.id)?.scrollIntoView({
@@ -452,27 +448,37 @@ function GroupTabs({
     </div>
   );
 }
+const batchSizes = [1, 10, 100, "max"] as const;
+type BatchSize = (typeof batchSizes)[number];
+
+export function useHatchQuantity() {
+  const [order, setOrder] = useState<BatchSize>(() => {
+    const saved = readPreference("hatchQuantity");
+    return batchSizes.find((n) => String(n) === saved) ?? 1;
+  });
+  function choose(n: BatchSize) {
+    setOrder(n);
+    savePreference("hatchQuantity", String(n));
+  }
+  return { order, choose };
+}
 function Batch({
   order,
-  set,
+  choose,
   guide,
-}: {
-  order: Order;
-  set: (order: Order) => void;
-  guide?: Guide;
-}) {
+}: ReturnType<typeof useHatchQuantity> & { guide?: Guide }) {
   const lesson = guide?.lesson;
   return (
     <div
       className={"quantity" + (lesson?.target === "quantity" ? " guided" : "")}
       aria-label={t("unit.quantity")}
     >
-      {([1, 10, 100, "max"] as const).map((n) => (
+      {batchSizes.map((n) => (
         <button
           key={n}
           aria-pressed={order === n}
           onClick={() => {
-            set(n);
+            choose(n);
             if (n !== 1) guide?.complete("bulk");
           }}
         >
@@ -567,15 +573,20 @@ function WorkshopRows({
   );
 }
 export function Workshop({
+  batch,
   guide,
   openEvolution,
   motion = true,
   ...props
-}: Controls & { guide?: Guide; motion?: boolean; openEvolution?: () => void }) {
+}: Controls & {
+  batch: ReturnType<typeof useHatchQuantity>;
+  guide?: Guide;
+  motion?: boolean;
+  openEvolution?: () => void;
+}) {
   const { c } = props;
   const [group, select] = useState<Group>("Units");
-  const [order, set] = useState<Order>(1);
-  const { focus, highlight } = useGoalFocus(select, set, motion);
+  const { focus, highlight } = useGoalFocus(select, motion);
   const { lesson, dismiss, goal, home, away } = lessonTarget(guide, group);
   return (
     <div className="layout">
@@ -584,7 +595,7 @@ export function Workshop({
         <section className="panel workshop">
           <div className="toolbar">
             <GroupTabs {...{ group, select, home }} />
-            {group === "Units" && <Batch {...{ order, set, guide }} />}
+            {group === "Units" && <Batch {...batch} guide={guide} />}
           </div>
           {lesson && away && (
             <GuideLink
@@ -593,7 +604,8 @@ export function Workshop({
           )}
           <WorkshopRows
             {...props}
-            {...{ group, order, highlight, dismiss }}
+            order={batch.order}
+            {...{ group, highlight, dismiss }}
             lesson={away ? undefined : lesson}
           />
         </section>

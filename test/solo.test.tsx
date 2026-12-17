@@ -57,6 +57,9 @@ it("plays solo across reloads without any server or leaderboard", async () => {
   setLanguage("de");
   const { container } = render(<App />);
   await screen.findByText("Vega");
+  expect(
+    screen.getByRole("button", { name: "Max", pressed: true }),
+  ).toBeTruthy();
   expect(screen.getByText("In diesem Browser gespeichert")).toBeTruthy();
   expect(container.querySelector(".resource.meat strong")?.textContent).toBe(
     "35",

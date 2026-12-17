@@ -26,7 +26,13 @@ import { DeviceAccess, StartupSignIn } from "./DeviceAccess.tsx";
 import { SaveTransfer } from "./SaveTransfer.tsx";
 import { useSession, signInQuery } from "./session.ts";
 import { useGuide, type Guide } from "./guide.ts";
-import { Overview, Workshop, Resources, type Controls } from "./Colony.tsx";
+import {
+  Overview,
+  Workshop,
+  Resources,
+  useHatchQuantity,
+  type Controls,
+} from "./Colony.tsx";
 import { ascensionCost, maxAscensions } from "../game/model.ts";
 import type { Standing, Action, Player } from "../game/protocol.ts";
 import { size, format } from "../game/rank.ts";
@@ -278,6 +284,7 @@ function Content({
   guide: Guide;
 }) {
   const { c } = controls;
+  const batch = useHatchQuantity();
   return (
     <>
       <UnlockNotice {...controls} open={() => go("Achievements")} />
@@ -293,6 +300,7 @@ function Content({
           <ProjectStatus c={c} open={() => go("Projects")} />
           <Workshop
             {...controls}
+            batch={batch}
             motion={motion}
             guide={guide}
             openEvolution={() => go("Evolution")}
