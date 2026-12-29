@@ -137,6 +137,7 @@
 }
 /* The card itself is the gauge. Its bright edge marks the current level. */
 .charge {
+  overflow: hidden;
   background: linear-gradient(
     color-mix(in srgb, var(--tint) 24%, transparent),
     color-mix(in srgb, var(--tint) 13%, transparent)
@@ -162,6 +163,42 @@
 .cooling .charge:before {
   opacity: 1;
 }
+.cooling .charge:before {
+  animation: recharge 2.4s ease-in-out infinite alternate;
+}
+@keyframes recharge {
+  to {
+    opacity: 0.4;
+  }
+}
+/* Spores rise only while a boost runs. Shifting by one tile loops seamlessly. */
+.running .charge:after {
+  content: "";
+  position: absolute;
+  inset: 0 0 -120px;
+  background:
+    radial-gradient(circle at 22px 18px, var(--tint) 1.2px, transparent 2px),
+    radial-gradient(circle at 96px 52px, var(--tint) 1.6px, transparent 2.4px),
+    radial-gradient(circle at 58px 84px, var(--tint) 1px, transparent 1.8px),
+    radial-gradient(circle at 128px 106px, var(--tint) 1.3px, transparent 2px);
+  background-size: 150px 120px;
+  opacity: 0.55;
+  animation: spores 5s linear infinite;
+}
+@keyframes spores {
+  to {
+    transform: translateY(-120px);
+  }
+}
+.powerName svg {
+  transition:
+    transform 0.5s cubic-bezier(0.3, 2.2, 0.5, 1),
+    opacity 0.3s;
+}
+.cooling .powerName svg {
+  transform: scale(0.82);
+  opacity: 0.6;
+}
 .running .charge {
   background: linear-gradient(
     color-mix(in srgb, var(--tint) 34%, transparent),
@@ -175,24 +212,38 @@
 .locked .charge {
   opacity: 0;
 }
-/* Fades out only when a cooldown ends, so a finished ability flashes once. */
+/* Hidden during cooldown, so a finished ability gets a single sweep of light. */
 .power:after {
   content: "";
-  background: var(--tint);
-  opacity: 0;
-  transition: opacity 0.9s ease-out;
+  background: linear-gradient(
+    110deg,
+    transparent 15%,
+    var(--tint) 50%,
+    transparent 85%
+  );
+  opacity: 0.7;
+  transform: translateX(100%);
+  transition: transform 0.9s ease-out;
 }
 .power.cooling:after {
   background: none;
-  opacity: 0.6;
+  transform: translateX(-100%);
 }
 .still .charge,
-.still .power:after {
+.still .charge:before,
+.still .charge:after,
+.still .power:after,
+.still .powerName svg {
+  animation: none;
   transition: none;
 }
 @media (prefers-reduced-motion: reduce) {
-  .charge,
-  .power:after {
+  .power .charge,
+  .power .charge:before,
+  .power .charge:after,
+  .power:after,
+  .powerName svg {
+    animation: none;
     transition: none;
   }
 }

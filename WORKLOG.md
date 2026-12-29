@@ -303,3 +303,9 @@
 - Replaced the 3 px cooldown line with a fill across the whole card. Boosts drain while they run, then every card refills from the bottom and flashes once when its cooldown ends. Ready, waiting and locked cards have distinct states. Game rules are unchanged.
 - Kept the level edge faint behind text, used light text on lit cards and disabled the motion for reduced motion and the animation setting.
 - Checked casting, recharging and the ready flash in the solo build's dev server in German at 1280 and 390 px. Added a UI test for each state and for the change from boost to cooldown. Passed 118 Node and 98 UI tests, type checking and the ranked build.
+
+## Motion on the ability cards · 2026-12-29
+
+- Added rising spores to running boosts and a slow pulse to the recharge edge. Icons shrink and dim during a cooldown, then spring back while a single sweep of light crosses the finished card. Limited continuous motion on long cooldowns to the edge.
+- Used only CSS transforms and opacity. Turned everything off for reduced motion and the animation setting.
+- Checked the solo dev server in German at 1280 and 390 px, including the moment a cooldown ends and the animation setting. Passed 118 Node and 98 UI tests, type checking and the ranked build.
