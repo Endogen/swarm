@@ -78,20 +78,37 @@ function status(c: Colony, id: Power, active: number, left: number) {
     });
   return t("ability.ready", { n: powers[id].cooldown / 60000 });
 }
+// Boosts drain while they run, then every card refills until it is ready again.
+function charge(c: Colony, id: Power, active: number, left: number) {
+  if (c.ascensions < powers[id].unlock) return { stage: "locked", level: 0 };
+  const boost = id === "overdrive" || id === "frenzy" ? durationMs(c, id) : 0;
+  if (active) return { stage: "running", level: active / boost };
+  if (left)
+    return {
+      stage: "cooling",
+      level: 1 - left / (powers[id].cooldown - boost),
+    };
+  return { stage: canActivate(c, id) ? "ready" : "waiting", level: 1 };
+}
 function PowerButton({ c, act, busy, id }: Controls & { id: Power }) {
   const Icon = icons[id];
   const active = id === "overdrive" || id === "frenzy" ? activeMs(c, id) : 0;
   const left = c.cooldowns?.[id] ?? 0;
   const label = t(`ability.${id}`);
+  const { stage, level } = charge(c, id, active, left);
   return (
     <button
       type="button"
-      className={`power ${id}${active ? " running" : ""}`}
+      className={`power ${id} ${stage}`}
       aria-label={label}
       aria-describedby={`info-${id} state-${id}`}
       disabled={busy || !canActivate(c, id)}
       onClick={() => act({ type: "ability", id })}
     >
+      <span
+        className="charge"
+        style={{ transform: `translateY(${100 * (1 - level)}%)` }}
+      />
       <span className="powerName">
         <Icon size={17} />
         {label}
@@ -102,12 +119,6 @@ function PowerButton({ c, act, busy, id }: Controls & { id: Power }) {
       <span className="powerStatus" id={`state-${id}`}>
         {status(c, id, active, left)}
       </span>
-      {left > 0 && (
-        <span
-          className="charging"
-          style={{ width: 100 * (1 - left / powers[id].cooldown) + "%" }}
-        />
-      )}
     </button>
   );
 }

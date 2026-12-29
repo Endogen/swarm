@@ -297,3 +297,9 @@
 - Measured wrapping and disappearing prices in an isolated workshop. Reserved the price and wait space at level 100, fit the single price on one line and adjusted narrow button widths and German spacing. Verified heights, button positions and overflow across 17 states and 48 widths from 320 to 1600 px in both languages in Chromium and WebKit. All 3,264 samples passed.
 - Passed 118 Node and 97 UI tests with coverage, type checks, both production builds, formatting and diff checks. Vite retained existing size and Lucide directive warnings. Crapper peaked at 9.8, dryer found no duplicates at 0.8 and the test caught both selected mutations in the new logic.
 - Bought both buildings on isolated solo saves in English and German at 320, 376, 390, 768 and 1440 px. Compared with the pointer away from buttons to exclude the existing one-pixel hover effect. Verified that totals increased, each rate stayed fixed and the panel and buttons stayed in place. Saved phone and desktop previews outside the repository.
+
+## Ability cards as cooldown gauges · 2026-12-29
+
+- Replaced the 3 px cooldown line with a fill across the whole card. Boosts drain while they run, then every card refills from the bottom and flashes once when its cooldown ends. Ready, waiting and locked cards have distinct states. Game rules are unchanged.
+- Kept the level edge faint behind text, used light text on lit cards and disabled the motion for reduced motion and the animation setting.
+- Checked casting, recharging and the ready flash in the solo build's dev server in German at 1280 and 390 px. Added a UI test for each state and for the change from boost to cooldown. Passed 118 Node and 98 UI tests, type checking and the ranked build.

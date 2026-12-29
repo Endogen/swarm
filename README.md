@@ -95,7 +95,7 @@ Ascending resets resources, units, structures and upgrades. You keep your name, 
 
 ### Active abilities
 
-After your first ascension, open **Colony** or **Evolution** to use an ability. Both pages show the current cost, effect and remaining cooldown. Cooldowns start on activation. Boosts expire on the game clock even while offline. Ascending clears all temporary effects and cooldowns. There is no penalty for leaving abilities unused.
+After your first ascension, open **Colony** or **Evolution** to use an ability. Both pages show the current cost, effect and remaining cooldown. Each card doubles as a gauge. It drains while a boost runs, then refills from the bottom until the ability is ready. Cooldowns start on activation. Boosts expire on the game clock even while offline. Ascending clears all temporary effects and cooldowns. There is no penalty for leaving abilities unused.
 
 - **Nexus Overdrive** unlocks at ascension 1. Triple energy production for 15 seconds, gaining 5 seconds per ascension up to 60 seconds. Requires a Nexus. Cooldown of 5 minutes.
 - **Biomass Conversion** unlocks at ascension 3. With at least 1,000 biomass and a Nexus, spend 25% of current biomass to receive 15 seconds of normal energy production. Cooldown of 3 minutes.

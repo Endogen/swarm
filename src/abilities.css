@@ -74,6 +74,7 @@
 }
 .power {
   position: relative;
+  isolation: isolate;
   display: grid;
   grid-template-rows: auto 1fr auto;
   align-items: start;
@@ -86,9 +87,18 @@
   line-height: 1.45;
   color: var(--mute);
 }
+.power.ready {
+  border-color: color-mix(in srgb, var(--tint) 45%, var(--border));
+}
 .power:not(:disabled):hover,
 .power.running {
   border-color: var(--tint);
+}
+.power.running {
+  box-shadow: 0 0 20px color-mix(in srgb, var(--tint) 22%, transparent);
+}
+.power.cooling {
+  background: #0a0e14;
 }
 .powerName {
   font: 600 16px var(--display);
@@ -96,8 +106,7 @@
   line-height: 1.25;
 }
 .powerName svg,
-.power:not(:disabled) .powerStatus,
-.power.running .powerStatus,
+.power.ready .powerStatus,
 .branches h3,
 .learned .skillLine span {
   color: var(--tint);
@@ -114,12 +123,78 @@
 .powerStatus {
   font-size: 12px;
 }
-.charging {
+.power.cooling .powerStatus,
+.power.running .powerStatus,
+.power.running .powerEffect {
+  color: var(--text);
+}
+.charge,
+.power:after {
   position: absolute;
-  height: 3px;
-  bottom: 0;
-  left: 0;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+/* The card itself is the gauge. Its bright edge marks the current level. */
+.charge {
+  background: linear-gradient(
+    color-mix(in srgb, var(--tint) 24%, transparent),
+    color-mix(in srgb, var(--tint) 13%, transparent)
+  );
+  transition:
+    transform 0.3s linear,
+    opacity 0.3s;
+}
+.charge:before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 2px;
+  /* Stay faint behind the text and brighten toward the free side. */
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--tint) 22%, transparent) 55%,
+    var(--tint)
+  );
+  opacity: 0;
+}
+.running .charge:before,
+.cooling .charge:before {
+  opacity: 1;
+}
+.running .charge {
+  background: linear-gradient(
+    color-mix(in srgb, var(--tint) 34%, transparent),
+    color-mix(in srgb, var(--tint) 18%, transparent)
+  );
+}
+.ready .charge {
+  opacity: 0.65;
+}
+.waiting .charge,
+.locked .charge {
+  opacity: 0;
+}
+/* Fades out only when a cooldown ends, so a finished ability flashes once. */
+.power:after {
+  content: "";
   background: var(--tint);
+  opacity: 0;
+  transition: opacity 0.9s ease-out;
+}
+.power.cooling:after {
+  background: none;
+  opacity: 0.6;
+}
+.still .charge,
+.still .power:after {
+  transition: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .charge,
+  .power:after {
+    transition: none;
+  }
 }
 .evolution .powerHint {
   font-size: 14px;
@@ -262,5 +337,9 @@
   }
   .powerEffect {
     grid-column: 1/-1;
+  }
+  .charge:before {
+    /* The countdown sits on the right here, so keep the whole edge faint. */
+    background: color-mix(in srgb, var(--tint) 35%, transparent);
   }
 }

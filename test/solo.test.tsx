@@ -890,6 +890,37 @@ it("spends banked evolution points, previews a trade and preserves cooldowns on 
       .hasAttribute("disabled"),
   ).toBe(true);
 });
+it("drains a running boost, then refills the card until the ability is ready", async () => {
+  const clock = vi.spyOn(Date, "now").mockReturnValue(0);
+  const c = start(0);
+  c.ascensions = 4;
+  c.stock.nexus = 1;
+  c.cooldowns = { overdrive: 285000, conversion: 45000 };
+  localStorage.setItem(
+    saveKey,
+    JSON.stringify({ name: "Vega", version: 1, id: "gauge", colony: c }),
+  );
+  const card = (name: string) => {
+    const button = screen.getByRole("button", { name });
+    const { transform } = button.querySelector<HTMLElement>(".charge")!.style;
+    return [button.className.split(" ").at(-1), transform];
+  };
+  const view = render(<App />);
+  await screen.findByText("Vesper Prime");
+  expect(card("Nexus Overdrive")).toEqual(["running", "translateY(50%)"]);
+  expect(card("Biomass Conversion")).toEqual(["cooling", "translateY(25%)"]);
+  expect(card("Territorial Harvest")).toEqual(["waiting", "translateY(0%)"]);
+  expect(card("Swarm Frenzy")).toEqual(["locked", "translateY(100%)"]);
+  for (const [now, state] of [
+    [15000, ["cooling", "translateY(100%)"]],
+    [150000, ["cooling", "translateY(50%)"]],
+    [285000, ["ready", "translateY(0%)"]],
+  ] as const) {
+    clock.mockReturnValue(now);
+    await waitFor(() => expect(card("Nexus Overdrive")).toEqual(state));
+  }
+  view.unmount();
+});
 it("accounts for Overdrive expiring before reaching the energy target", async () => {
   vi.spyOn(Date, "now").mockReturnValue(0);
   const c = start(0);
