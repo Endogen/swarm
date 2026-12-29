@@ -163,6 +163,8 @@ export const en = {
   "unit.nexusGain": "Next Nexus adds {rate} energy/s",
   "unit.nexusTotal": "Total output {rate} energy/s",
   "unit.produces": "Produces {rate} {unit}/s",
+  "unit.buildingTotal": "{rate} {unit}/s total",
+  "unit.buildingEach": "{rate} {unit}/s each",
   "unit.full": "Population limit",
   "unit.maxLevel": "Max level",
   "unit.quantity": "Hatch quantity",

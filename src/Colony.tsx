@@ -223,13 +223,24 @@ function unitDescription(c: Colony, item: Item, maxed: boolean) {
     });
   }
   const rate = output(c, item);
-  return (
-    description(item.id) ??
-    rich("unit.produces", {
-      rate: <b>{format(rate, 2)}</b>,
-      unit: noun(item.output, rate),
-    })
-  );
+  const rateText = (value: number) => ({
+    rate: <b>{format(value, 2)}</b>,
+    unit: noun(item.output, value),
+  });
+  if (item.group === "Structures") {
+    const total = rate * c.stock[item.id];
+    return (
+      <>
+        <span className="buildingRate">
+          {rich("unit.buildingTotal", rateText(total))}
+        </span>
+        <span className="buildingRate">
+          {rich("unit.buildingEach", rateText(rate))}
+        </span>
+      </>
+    );
+  }
+  return description(item.id) ?? rich("unit.produces", rateText(rate));
 }
 function UnitRow({
   item,

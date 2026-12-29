@@ -1399,6 +1399,27 @@ it("stops recommending ascension once the last bonus is earned", () => {
   expect(screen.queryByText(/Explore ascension/)).toBeNull();
 });
 
+it("shows total and per-building larva production before and after building", () => {
+  let c = start(0);
+  Object.assign(c.stock, { meat: 10000, expansion: 3, incubation: 1 });
+  const workshop = () => <Workshop c={c} act={vi.fn()} busy={false} />;
+  const view = render(workshop());
+  press("Structures");
+  function rates(heading: RegExp) {
+    const row = screen.getByRole("heading", { name: heading }).parentElement!;
+    return row.textContent;
+  }
+  expect(rates(/^Hatchery /)).toContain("0 larvae/s total");
+  expect(rates(/^Hatchery /)).toContain("4 larvae/s each");
+  expect(rates(/^Expansion /)).toContain("60 larvae/s total");
+  expect(rates(/^Expansion /)).toContain("20 larvae/s each");
+  c = buy(c, "hatchery", 1);
+  c = buy(c, "hatchery", 1);
+  view.rerender(workshop());
+  expect(rates(/^Hatchery /)).toContain("8 larvae/s total");
+  expect(rates(/^Hatchery /)).toContain("4 larvae/s each");
+});
+
 it("shows the next Nexus gain until the structure limit, then the combined rate", () => {
   const c = start(0);
   c.ascensions = 1;

@@ -525,6 +525,12 @@ footer,
   color: #d8e3f2;
   font-weight: 500;
 }
+.buildingRate {
+  display: block;
+}
+.buildingRate:first-child b {
+  font-weight: 700;
+}
 .cost {
   display: grid;
   gap: 6px;
@@ -1779,10 +1785,33 @@ tbody tr:hover,
   .cost .eta svg {
     margin-inline: 1px;
   }
+  /* A single price fits on one line. Keep its space and the wait line
+     even at the last level, when the price disappears. */
+  :is(#hatchery, #expansion) .unit {
+    grid-template-rows: auto minmax(37px, auto);
+    row-gap: 5px;
+  }
+  :is(#hatchery, #expansion) .identity h3 span {
+    flex-basis: calc(3ch + 16px);
+  }
+  :is(#hatchery, #expansion) .cost {
+    grid-template-columns: 1fr;
+  }
+  :is(#hatchery, #expansion) .cost span {
+    white-space: normal;
+  }
 }
 @container (width < 325px) {
   .cost span:not(.eta) {
     font-size: 11px;
+  }
+}
+@container (width < 420px) {
+  :is(#hatchery, #expansion, #nexus) .unit {
+    --action-width: 88px;
+  }
+  .buildingRate:lang(de) {
+    letter-spacing: -0.025em;
   }
 }
 /* A units panel too narrow for name, costs and button side by side moves

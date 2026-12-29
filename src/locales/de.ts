@@ -165,6 +165,8 @@ export const de: Record<Key, string> = {
   "unit.nexusGain": "Nächster Nexus bringt {rate} Energie/s",
   "unit.nexusTotal": "Insgesamt {rate} Energie/s",
   "unit.produces": "Erzeugt {rate} {unit}/s",
+  "unit.buildingTotal": "Gesamt {rate} {unit}/s",
+  "unit.buildingEach": "Jeweils {rate} {unit}/s",
   "unit.full": "Einheitenlimit",
   "unit.maxLevel": "Max. Stufe",
   "unit.quantity": "Brutmenge",
